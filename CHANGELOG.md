@@ -9,3 +9,7 @@ All notable changes to this project are documented in this file. The format foll
 - Canvas `gitlab-agent-board` for a GitLab issue board shared by people and AI agents: decisions waiting on a human (answered from the canvas as an issue comment), agent claims and their leases, status per required label scope, related merge requests and what blocks each, issues closed in the last 24 hours and 7 days, and the board check findings.
 - Agent actions `refresh` and `get_summary`.
 - Configuration from `docs/agents/board.md` (a `toml` block), and fictional demo data with `{ "demo": true }`.
+- One monospace font for the whole page (JetBrains Mono, Cascadia Mono, Consolas, ...); colours from the visual style of the National Bank of Belgium, in `lib/theme.mjs`.
+- `npm run demo` and `npm run serve -- <board.md>` to try the page in a browser without Copilot.
+
+[1.0.0]: https://github.com/NationalBankBelgium/gitlab-agent-board/releases/tag/v1.0.0
