@@ -25,7 +25,7 @@ Copilot runs the extension with its own Node.js runtime; you do not need to inst
 
 ## Install
 
-Copy this repository (without `.git`, `.github`, `test`, `types`, `assets` and `tsconfig.json`) to one of the folders Copilot loads extensions from, as `gitlab-agent-board/`:
+Copy this repository (without `.git`, `.github`, `dev`, `test`, `types`, `assets` and `tsconfig.json`) to one of the folders Copilot loads extensions from, as `gitlab-agent-board/`:
 
 - `~/.copilot/extensions/gitlab-agent-board/` for yourself, or
 - `.github/extensions/gitlab-agent-board/` in a repository, to share it with the people who work on it.
@@ -164,7 +164,18 @@ The parser reads this subset of TOML: tables, bare and quoted keys, strings, num
 
 ## Theme
 
-`lib/theme.mjs` holds the colours, fonts and an optional header symbol (an inline SVG string, empty by default). The colours and fonts follow the visual style of the National Bank of Belgium. A distribution can replace this one file to rebrand the page. The fonts (Fraunces, Barlow, JetBrains Mono) are used when installed; otherwise the page falls back to Georgia, Segoe UI or Arial, and Consolas.
+`lib/theme.mjs` holds the colours, the font and an optional header symbol (an inline SVG string, empty by default). The colours follow the visual style of the National Bank of Belgium. For readability the whole page uses one monospace font: [JetBrains Mono](https://www.jetbrains.com/lp/mono/) when it is installed, otherwise Cascadia Mono (Windows 11, Windows Terminal), Consolas, DejaVu Sans Mono or Liberation Mono. Fonts are never downloaded. A distribution can replace this one file to rebrand the page.
+
+## Try it in a browser
+
+To look at the page without Copilot, serve it locally:
+
+```bash
+npm run demo                              # fictional demo data, no GitLab access
+npm run serve -- docs/agents/board.md     # a real board; glab must be logged in to its host
+```
+
+Open the printed `http://127.0.0.1:<port>/<key>/` address. It is the same page and server as in the canvas. With a real board, answering a decision posts the comment to GitLab, as in the canvas.
 
 ## Development
 
@@ -178,7 +189,7 @@ npm run check        # both
 
 Node.js 22 or later. The tests replace the extension SDK with a small stand-in (`test/fixtures/`) and never call GitLab. The static tests check what the extension may import, start and reach.
 
-Layout: `extension.mjs` (the entry point Copilot loads), `extension.json` (canvas declaration), `lib/` (configuration, GitLab access, data model, page, server, theme), `test/`, `types/` (types of the extension SDK).
+Layout: `extension.mjs` (the entry point Copilot loads), `extension.json` (canvas declaration), `lib/` (configuration, GitLab access, data model, page, server, theme), `dev/` (the local preview server), `test/`, `types/` (types of the extension SDK).
 
 ## Contributing
 

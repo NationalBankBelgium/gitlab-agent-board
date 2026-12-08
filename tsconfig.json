@@ -14,5 +14,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["extension.mjs", "lib/**/*.mjs", "test/**/*.mjs", "types/**/*.d.ts"]
+  "include": ["extension.mjs", "lib/**/*.mjs", "dev/**/*.mjs", "test/**/*.mjs", "types/**/*.d.ts"]
 }
