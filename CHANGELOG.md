@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file. The format foll
 - Answering a decision from the canvas can tell the agent of the Copilot session at once (a message with the issue, the question and the answer; on by default in the confirm step), and the agent action `get_answers` returns the answered decisions it has not acted on yet.
 - Fix board check findings from the canvas, after confirmation: release an expired claim, delete an orphan agent label, align the native Status with the status label. Each fix checks on fresh data that the finding still holds.
 - Several projects or a group on one board: `board.projects = [...]` (the first is the home project, written `#12`; the others `group/project#12`) or `board.group = "..."` (every project of the group and its subgroups, epics left out). Collection, the board check, answers and fixes work per project.
+- Merge request details: pipeline status and failing jobs (with links), approvals still needed and who approved, unresolved threads and reviewers, read in batches for the merge requests shown and remembered between refreshes.
 
 ### Changed
 

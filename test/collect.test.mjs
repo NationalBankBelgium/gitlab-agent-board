@@ -47,7 +47,13 @@ function fakeBoard() {
             const query = args.find((a) => a.startsWith("query=")) ?? "";
             calls.push(query.includes("currentUser") ? "graphql:board" : query.includes("notes(last") ? "graphql:notes" : query.includes("mergeRequest(iid") ? "graphql:mrs" : "graphql:other");
             if (query.includes("mergeRequest(iid")) {
-                return JSON.stringify({ data: { p0: { m5: { iid: "5", title: "Related", webUrl: "u5", draft: false, state: "opened", detailedMergeStatus: "CI_STILL_RUNNING", conflicts: false, updatedAt: "2026-12-08T11:00:00Z", author: { username: "asmith" }, project: { fullPath: "demo/app" } } } } });
+                const mr = (/** @type {string} */ iid, /** @type {string} */ status) => ({ iid, title: `MR ${iid}`, webUrl: `u${iid}`, draft: false, state: "opened", detailedMergeStatus: status, conflicts: false, updatedAt: "2026-12-08T11:00:00Z", author: { username: "asmith" }, project: { fullPath: "demo/app" },
+                    approvalsRequired: 1, approvalsLeft: 1, approvedBy: { nodes: [] }, reviewers: { nodes: [{ username: "mlee" }] }, headPipeline: { status: "FAILED", path: `/demo/app/-/pipelines/${iid}`, jobs: { nodes: [{ name: "unit-tests", webPath: "/demo/app/-/jobs/1" }] } }, resolvableDiscussionsCount: 3, resolvedDiscussionsCount: 1 });
+                /** @type {Record<string, any>} */
+                const p0 = {};
+                if (query.includes('m5: mergeRequest(iid: "5")')) p0.m5 = mr("5", "CI_STILL_RUNNING");
+                if (query.includes('m9: mergeRequest(iid: "9")')) p0.m9 = mr("9", "MERGEABLE");
+                return JSON.stringify({ data: { p0 } });
             }
             if (query.includes("currentUser")) {
                 return JSON.stringify({ data: { currentUser: { username: "jdoe" }, project: { open: page(open), labels: page([{ title: "agent::jdoe/copilot-cli/1@pc", createdAt: "2026-12-08T09:00:00Z" }]), closed: page([{ iid: "30", title: "Done", webUrl: "u", closedAt: "2026-12-08T08:00:00Z" }]) } } });
@@ -74,12 +80,15 @@ test("a 20-issue board takes one board query, one comments query and one call pe
     assert.equal(calls.filter((c) => c === "graphql:board").length, 1);
     assert.equal(calls.filter((c) => c === "graphql:notes").length, 1, "the two decision issues share one query");
     assert.equal(calls.filter((c) => c.startsWith("rest:")).length, 4, "related merge requests of the 4 issues in progress");
-    assert.equal(calls.length, 6);
-    assert.equal(raw.timings?.calls, 6);
-    assert.deepEqual(raw.timings?.steps.map((s) => [s.name, s.calls]).sort(), [["board", 1], ["comments and merge requests", 5]]);
+    assert.equal(calls.filter((c) => c === "graphql:mrs").length, 1, "the details of the new merge requests in one query");
+    assert.equal(calls.length, 7);
+    assert.equal(raw.timings?.calls, 7);
+    assert.deepEqual(raw.timings?.steps.map((s) => [s.name, s.calls]).sort(), [["board", 1], ["comments and merge requests", 5], ["new merge requests", 1]]);
+    const details = raw.mergeRequests.find((m) => m.ref === "demo/app!5")?.details;
+    assert.deepEqual(details, { pipeline: { status: "failed", url: "https://gitlab.example.com/demo/app/-/pipelines/5", failedJobs: [{ name: "unit-tests", url: "https://gitlab.example.com/demo/app/-/jobs/1" }] }, approvalsRequired: 1, approvalsLeft: 1, approvedBy: [], reviewers: ["mlee"], unresolvedThreads: 2 });
     assert.equal(raw.notes["demo/board#1"][0].id, 77, "the note ID is the number of the GraphQL global ID, as in REST");
     assert.deepEqual(raw.issues.slice(0, 2).map((i) => [i.key, i.ref]), [["demo/board#1", "#1"], ["demo/board#2", "#2"]]);
-    assert.deepEqual(raw.mergeRequests.map((m) => [m.ref, m.issues, m.mergeStatus]).sort(), [["demo/app!5", ["demo/board#4"], "ci_must_pass"], ["demo/app!9", ["demo/board#3"], "mergeable"]]);
+    assert.deepEqual(raw.mergeRequests.map((m) => [m.ref, m.issues, m.mergeStatus]).sort(), [["demo/app!5", ["demo/board#4"], "ci_still_running"], ["demo/app!9", ["demo/board#3"], "mergeable"]]);
 });
 
 test("a second refresh re-reads only the state of known merge requests: three calls in all", async () => {
