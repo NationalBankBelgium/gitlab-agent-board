@@ -32,6 +32,7 @@ test("serves only under the per-panel key, to its own Host, same-origin JSON pos
             answers.push(body);
             return { status: 200, body: { ok: true } };
         },
+        fix: async () => ({ status: 200, body: { ok: true } }),
     });
     t.after(() => server.close());
     const base = new URL(url);
@@ -54,6 +55,7 @@ test("serves only under the per-panel key, to its own Host, same-origin JSON pos
     assert.equal((await request(`${url}api/answer`, { method: "POST", headers: { "content-type": "text/plain" }, body: "x" })).status, 415);
     assert.equal((await post({ origin: base.origin, "sec-fetch-site": "same-origin" })).status, 200);
     assert.deepEqual(answers, [{ iid: 1 }]);
+    assert.equal((await request(`${url}api/fix`, { method: "POST", headers: { "content-type": "application/json", origin: "https://evil.example" }, body: "{}" })).status, 403, "fixes have the same protection");
 });
 
 test("the page loads nothing from elsewhere", () => {

@@ -173,11 +173,21 @@ The parser reads this subset of TOML: tables, bare and quoted keys, strings, num
 | `agent-label-without-active-status` | info | An agent label on an issue that is neither in progress nor blocked. |
 | `title-convention` | info | The title does not match `title_pattern`. |
 
+Three findings can be fixed from the canvas, with a button and a confirm step. Before it changes anything, the canvas checks on fresh data from GitLab that the finding still holds; otherwise it says why and does nothing.
+
+| Finding | Fix |
+|---|---|
+| `expired-claim` | Comment on the issue that the claim is released, remove the agent label, and set the issue back to ready (waiting if an open issue blocks it) with its native Status. |
+| `orphan-agent-label` (older than the lease) | Delete the label. A group label is left to a group owner. |
+| `status-mismatch` | Set the native Status that the status label maps to. |
+
 ## What it reaches, and how it is protected
 
 - **GitLab, through `glab` only.** `lib/glab.mjs` is the only place that starts a process: `glab`, with an argument list, without a shell, with a timeout and an output cap. The extension never reads or stores a token.
 - **Reads:** open issues (status, labels, description, linked items, assignees), agent labels, issues closed in the last 7 days, the open merge requests that close an open issue (GraphQL); the latest 100 comments of issues with the decision label, and the merge requests related to issues in progress, blocked or waiting on a decision (REST, one issue at a time, up to 40 issues).
-- **Writes:** one thing only, when you confirm it on the page: a comment with your answer on an issue waiting on a decision. If you leave "tell the agent" on, the canvas also sends that answer as a message to the agent of your Copilot session (nothing leaves your computer for that).
+- **Writes:** only what you confirm on the page, as you:
+  - a comment with your answer on an issue waiting on a decision. If you leave "tell the agent" on, the canvas also sends that answer as a message to the agent of your Copilot session (nothing leaves your computer for that);
+  - the fixes offered on board check findings (below).
 - **Local page.** A server on `127.0.0.1` with a random port. Every route sits under a random key that only the canvas receives, the `Host` header must name this server, answers must be same-origin JSON posts, and the page cannot be framed. The page loads nothing from elsewhere (no fonts, scripts or images from the internet) and builds every element from text, never from HTML in the data.
 - **No dependencies.** Node.js built-ins and the extension SDK that Copilot provides; nothing to install.
 

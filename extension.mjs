@@ -128,6 +128,7 @@ const canvas = createCanvas({
                     }
                     return result;
                 },
+                fix: (body) => board.fix(body),
                 log,
             });
         } catch (error) {

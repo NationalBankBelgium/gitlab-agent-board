@@ -29,6 +29,7 @@ const { server, url } = await startServer({
     page: () => page,
     state: (force) => board.state(force),
     answer: (body) => board.answer(body),
+    fix: (body) => board.fix(body),
     log: (message) => console.error(message),
 });
 
