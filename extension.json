@@ -28,6 +28,20 @@
         {
           "name": "get_summary",
           "description": "Return the same compact summary as refresh, from a cache of at most one minute."
+        },
+        {
+          "name": "get_answers",
+          "description": "Return the decisions a human has answered (a 'Decision:' comment after the 'Decision needed:' question) on issues that still carry the decision label, with the chosen option and note, and the issues still waiting. After acting on an answer, remove the decision label from the issue.",
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "refresh": {
+                "type": "boolean",
+                "description": "Collect from GitLab now instead of using the state of at most one minute."
+              }
+            }
+          }
         }
       ]
     }

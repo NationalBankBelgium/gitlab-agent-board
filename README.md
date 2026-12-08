@@ -9,7 +9,7 @@ A [GitHub Copilot](https://docs.github.com/en/copilot) canvas extension for a **
 - **Issues closed** per hour (last 24 hours) and per day (last 7 days).
 - **Board check:** inconsistencies in claims, labels, the native work item Status and blocks / blocked-by relationships.
 
-The agent can read the same information through two canvas actions, `refresh` and `get_summary`.
+The agent reads the same information through canvas actions: `refresh` and `get_summary` (counts, decisions, expired claims, merge request gates, board check problems), and `get_answers` (the decisions a human has answered that the agent has not acted on yet).
 
 ![The board with demo data](assets/preview.png)
 
@@ -108,7 +108,7 @@ Decision: 2. <option>
 <optional note>
 ```
 
-The canvas posts exactly that, as you, after you confirm, and only if the question is still the latest one, unanswered, and the issue still carries the decision label. The agent then reads the answer, removes the decision label and goes on.
+The canvas posts exactly that, as you, after you confirm, and only if the question is still the latest one, unanswered, and the issue still carries the decision label. In a Copilot session, the confirm step also offers to **tell the agent** (on by default): the canvas sends the session a short message with the issue, the question and your answer, so the agent can go on at once. An agent can also call `get_answers` to find answered decisions. The agent then reads the answer, removes the decision label and goes on; it never answers a question itself.
 
 ## The configuration: docs/agents/board.md
 
@@ -177,7 +177,7 @@ The parser reads this subset of TOML: tables, bare and quoted keys, strings, num
 
 - **GitLab, through `glab` only.** `lib/glab.mjs` is the only place that starts a process: `glab`, with an argument list, without a shell, with a timeout and an output cap. The extension never reads or stores a token.
 - **Reads:** open issues (status, labels, description, linked items, assignees), agent labels, issues closed in the last 7 days, the open merge requests that close an open issue (GraphQL); the latest 100 comments of issues with the decision label, and the merge requests related to issues in progress, blocked or waiting on a decision (REST, one issue at a time, up to 40 issues).
-- **Writes:** one thing only, when you confirm it on the page: a comment with your answer on an issue waiting on a decision.
+- **Writes:** one thing only, when you confirm it on the page: a comment with your answer on an issue waiting on a decision. If you leave "tell the agent" on, the canvas also sends that answer as a message to the agent of your Copilot session (nothing leaves your computer for that).
 - **Local page.** A server on `127.0.0.1` with a random port. Every route sits under a random key that only the canvas receives, the `Host` header must name this server, answers must be same-origin JSON posts, and the page cannot be framed. The page loads nothing from elsewhere (no fonts, scripts or images from the internet) and builds every element from text, never from HTML in the data.
 - **No dependencies.** Node.js built-ins and the extension SDK that Copilot provides; nothing to install.
 

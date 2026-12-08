@@ -19,6 +19,8 @@ export function createCanvas(definition) {
 
 /** @param {any} options */
 export async function joinSession(options) {
-    /** @type {any} */ (globalThis).__copilotSession = options;
-    return { log: async () => {} };
+    const g = /** @type {any} */ (globalThis);
+    g.__copilotSession = options;
+    g.__copilotSent = [];
+    return { log: async () => {}, send: async (/** @type {string} */ prompt) => g.__copilotSent.push(prompt) };
 }

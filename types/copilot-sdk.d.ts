@@ -33,6 +33,8 @@ declare module "@github/copilot-sdk/extension" {
 
     export interface Session {
         log?: (message: string, options?: { level?: string; ephemeral?: boolean }) => Promise<void> | void;
+        /** Send a message to the agent of the session, as if the user had typed it. */
+        send?: (prompt: string) => Promise<unknown>;
     }
 
     export function createCanvas(definition: CanvasDefinition): Canvas;

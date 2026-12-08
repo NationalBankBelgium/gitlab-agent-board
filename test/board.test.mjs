@@ -69,9 +69,18 @@ test("demo board: answering updates the state, then the question counts as answe
     const before = await board.state(false);
     const open = before.decisions.find((d) => !d.answer);
     assert.ok(open?.question);
-    assert.equal((await board.answer({ iid: open.iid, noteId: open.question.noteId, choice: 2, note: "" })).status, 200);
+    const posted = await board.answer({ iid: open.iid, noteId: open.question.noteId, choice: 2, note: "" });
+    assert.equal(posted.status, 200);
+    assert.deepEqual(
+        (({ iid, title, question, by }) => ({ iid, title, question, by }))(/** @type {any} */ (posted.body)),
+        { iid: open.iid, title: open.title, question: open.question.text, by: "jdoe" },
+        "the result names the issue, the question and who answered, for the message to the agent",
+    );
     now += 1000;
     const after = await board.state(false);
     assert.equal(after.decisions.find((d) => d.iid === open.iid)?.answer?.choice, 2);
     assert.equal((await board.answer({ iid: open.iid, noteId: open.question.noteId, choice: 1, note: "" })).status, 409);
+    const answers = await board.answers(false);
+    assert.deepEqual(answers.answered.map((a) => [a.iid, a.answer.choice]).sort(), [[open.iid, 2], [21, 2]]);
+    assert.deepEqual(answers.waiting, []);
 });

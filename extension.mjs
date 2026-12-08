@@ -79,7 +79,27 @@ const [declaration] = manifest.canvases;
 const handlers = {
     refresh: guarded(async (ctx) => requireInstance(ctx.instanceId).board.summary(true)),
     get_summary: guarded(async (ctx) => requireInstance(ctx.instanceId).board.summary(false)),
+    get_answers: guarded(async (ctx) => requireInstance(ctx.instanceId).board.answers(ctx.input?.refresh === true)),
 };
+
+/**
+ * Tell the agent of this session that a human answered a decision, so it can go on at once.
+ * @param {any} result   the body returned by board.answer
+ * @param {string} project
+ */
+async function notifyAgent(result, project) {
+    if (typeof session?.send !== "function") return false;
+    const message = [
+        `${result.by ? `@${result.by}` : "The user"} answered a decision on the GitLab board, from the gitlab-agent-board canvas: ${project}#${result.iid} (${result.title}).`,
+        `Question: ${result.question}`,
+        `Answer (posted as a comment on the issue):`,
+        result.comment,
+        "",
+        "If you are working on this issue, read the answer on the issue, remove the decision label and continue with it; otherwise tell the user who should act on it.",
+    ].join("\n");
+    await session.send(message);
+    return true;
+}
 
 const canvas = createCanvas({
     ...declaration,
@@ -94,7 +114,22 @@ const canvas = createCanvas({
         const page = pageHtml(FINDING_TITLES, title);
         let started;
         try {
-            started = await startServer({ page: () => page, state: (force) => board.state(force), answer: (body) => board.answer(body), log });
+            started = await startServer({
+                page: () => page,
+                state: async (force) => ({ ...(await board.state(force)), canNotifyAgent: typeof session?.send === "function" }),
+                answer: async (body) => {
+                    const result = await board.answer(body);
+                    if (result.status === 200 && body?.notifyAgent === true) {
+                        const sent = await notifyAgent(result.body, t.cfg.project).catch((/** @type {Error} */ error) => {
+                            log(`could not notify the agent: ${error.message}`);
+                            return false;
+                        });
+                        result.body = { .../** @type {object} */ (result.body), agentNotified: sent };
+                    }
+                    return result;
+                },
+                log,
+            });
         } catch (error) {
             throw new CanvasError("server_start", `Could not start the board server: ${/** @type {Error} */ (error).message}`);
         }
