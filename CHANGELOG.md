@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fix board check findings from the canvas, after confirmation: release an expired claim, delete an orphan agent label, align the native Status with the status label. Each fix checks on fresh data that the finding still holds.
 - Several projects or a group on one board: `board.projects = [...]` (the first is the home project, written `#12`; the others `group/project#12`) or `board.group = "..."` (every project of the group and its subgroups, epics left out). Collection, the board check, answers and fixes work per project.
 - Merge request details: pipeline status and failing jobs (with links), approvals still needed and who approved, unresolved threads and reviewers, read in batches for the merge requests shown and remembered between refreshes.
+- Dependency graph: the open issues linked by blocks / is blocked by (inline SVG, blockers on the left, titles on up to three lines), coloured by status, decisions marked; selecting an issue highlights all its blockers; keyboard navigation and a text list of the chains of blockers. Cycles are reported by the board check (`dependency-cycle`).
 - **Mine only** in the header: decisions on issues assigned to you, your agents' claims, merge requests you wrote or review, and the findings on your issues. Remembered per board.
 
 ### Changed

@@ -81,3 +81,24 @@ test("mine: what concerns the current user (@jdoe in the demo)", () => {
     const upper = buildState(demoConfig(), { ...demoRaw(NOW), me: "JDOE" }, NOW);
     assert.equal(upper.claims.filter((c) => c.mine).length, 2, "usernames compare without regard to case");
 });
+
+test("dependency graph: columns by depth, chains, and cycles as findings", () => {
+    const state = buildState(demoConfig(), demoRaw(NOW), NOW);
+    const g = state.graph;
+    assert.deepEqual(g.nodes.map((n) => [n.ref, n.column]).sort(), [["#12", 1], ["#15", 2], ["#18", 0], ["#26", 0]]);
+    assert.deepEqual(g.edges.map((e) => `${e.from.split("#")[1]}>${e.to.split("#")[1]}`).sort(), ["12>15", "18>15", "26>12"]);
+    assert.deepEqual(g.chains, [["#26", "#12", "#15"]], "the longest chain of blockers ending at #15");
+    assert.equal(g.nodes.find((n) => n.ref === "#12")?.decision, true);
+    assert.equal(state.findings.filter((f) => f.kind === "dependency-cycle").length, 0);
+
+    const raw = demoRaw(NOW);
+    const issue = (/** @type {number} */ iid) => /** @type {any} */ (raw.issues.find((i) => i.iid === iid));
+    issue(15).links.push({ ref: "#26", linkType: "blocks", state: "OPEN" });
+    issue(15).links.push({ ref: "other/app#3", linkType: "blocks", state: "OPEN" });
+    const cyclic = buildState(demoConfig(), raw, NOW);
+    const cycle = cyclic.findings.filter((f) => f.kind === "dependency-cycle");
+    assert.equal(cycle.length, 1);
+    assert.match(cycle[0].message, /^#12 → #15 → #26 → #12:/);
+    assert.ok(cyclic.graph.edges.filter((e) => e.cycle).length >= 3);
+    assert.ok(!cyclic.graph.nodes.some((n) => n.ref.includes("other/app")), "only open issues of the board are drawn");
+});

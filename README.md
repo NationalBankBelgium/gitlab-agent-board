@@ -3,6 +3,7 @@
 A [GitHub Copilot](https://docs.github.com/en/copilot) canvas extension for a **GitLab issue board shared by people and AI agents**. Several agent sessions (Copilot CLI, the Copilot app, VS Code, Claude Code, ...) and their humans work the same board in parallel; this canvas shows, on one screen, what needs a human and where the work stands:
 
 - **Waiting on you:** issues that wait on a human decision, with the agent's question, its options and its recommendation. You answer with a button; the answer is posted as a comment on the issue, so the board stays the single source of truth.
+- **Dependencies:** the open issues linked by blocks / is blocked by, as a graph with the blockers on the left, coloured by status, with issues waiting on a decision marked. Select an issue (click, or the arrow keys and Enter) to highlight everything that blocks it, directly or not; the chains of blockers are also listed as text.
 - **Agents and claims:** which agent session holds which issue, and how much of its lease is left. Expired claims and agent labels left on no issue are flagged.
 - **Status:** open issues per status, overall and per value of every other required label scope (for example area and team).
 - **Merge requests** related to the issues, each with the first thing that blocks its merge (draft, conflict, pipeline, unresolved threads, approvals, rebase, ...) and the details: pipeline status and failing jobs (with links), approvals still needed and who approved, unresolved threads, reviewers.
@@ -177,6 +178,7 @@ The parser reads this subset of TOML: tables, bare and quoted keys, strings, num
 | `ready-but-blocked` | problem | Ready, but blocked by an open issue. |
 | `decision-without-question` | problem | The decision label, but no `Decision needed:` comment among the latest 100. |
 | `agent-label-without-active-status` | info | An agent label on an issue that is neither in progress nor blocked. |
+| `dependency-cycle` | problem | Open issues that block each other, directly or through others. |
 | `title-convention` | info | The title does not match `title_pattern`. |
 
 Three findings can be fixed from the canvas, with a button and a confirm step. Before it changes anything, the canvas checks on fresh data from GitLab that the finding still holds; otherwise it says why and does nothing.
