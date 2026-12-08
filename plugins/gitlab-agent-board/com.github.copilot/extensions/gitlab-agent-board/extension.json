@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "gitlab-agent-board",
+      "displayName": "GitLab Agent Board",
+      "description": "A live view of a GitLab issue board shared by people and AI agents following the board-agent-protocol skill: decisions waiting on a human (answerable from the canvas), agent claims and their leases, status per area and team, related merge requests and what blocks each, issues closed, and the board check findings.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "type": "string",
+            "description": "Path of the board configuration (docs/agents/board.md of the repository), absolute or relative to the session's working directory. Default: docs/agents/board.md in the working directory."
+          },
+          "demo": {
+            "type": "boolean",
+            "description": "Show fictional sample data instead of a real board (no GitLab access needed)."
+          }
+        }
+      },
+      "actions": [
+        {
+          "name": "refresh",
+          "description": "Collect the board from GitLab now and return a compact summary: counts, decisions and their answers, expired claims, merge request gates, board check problems and warnings."
+        },
+        {
+          "name": "get_summary",
+          "description": "Return the same compact summary as refresh, from a cache of at most one minute."
+        },
+        {
+          "name": "get_answers",
+          "description": "Return the decisions a human has answered (a 'Decision:' comment after the 'Decision needed:' question) on issues that still carry the decision label, with the chosen option and note, and the issues still waiting. After acting on an answer, remove the decision label from the issue.",
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "refresh": {
+                "type": "boolean",
+                "description": "Collect from GitLab now instead of using the state of at most one minute."
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

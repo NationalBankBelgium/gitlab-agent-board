@@ -1,0 +1,27 @@
+{
+  "name": "gitlab-agent-board",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "main": "extension.mjs",
+  "description": "GitHub Copilot canvas extension for a GitLab issue board shared by people and AI agents: decisions waiting on a human, agent claims and leases, status, related merge requests, issues closed and board consistency findings.",
+  "license": "EUPL-1.2",
+  "author": "National Bank of Belgium",
+  "homepage": "https://github.com/NationalBankBelgium/gitlab-agent-board#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NationalBankBelgium/gitlab-agent-board.git"
+  },
+  "bugs": "https://github.com/NationalBankBelgium/gitlab-agent-board/issues",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "typecheck": "node dev/typecheck.mjs",
+    "check": "npm run typecheck && npm test",
+    "demo": "node dev/serve.mjs --demo",
+    "serve": "node dev/serve.mjs --config",
+    "package": "node dev/package.mjs"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "gitlab-agent-board",
+  "version": "1.1.0",
+  "description": "GitHub Copilot canvas extension for a GitLab issue board shared by people and AI agents: decisions waiting on a human, agent claims and leases, status, related merge requests, issues closed and board consistency findings.",
+  "author": {
+    "name": "National Bank of Belgium",
+    "url": "https://github.com/NationalBankBelgium"
+  },
+  "homepage": "https://github.com/NationalBankBelgium/gitlab-agent-board#readme",
+  "repository": "https://github.com/NationalBankBelgium/gitlab-agent-board",
+  "license": "EUPL-1.2",
+  "keywords": [
+    "gitlab",
+    "issue-board",
+    "agents",
+    "canvas",
+    "extension"
+  ]
+}
