@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Install as a Copilot plugin: `npm run package` builds the plugin and a one-plugin marketplace; each GitHub release gets the plugin as a zip and publishes the marketplace on the `plugin` branch (`copilot plugin marketplace add NationalBankBelgium/gitlab-agent-board#plugin`). The CI installs the built plugin with the Copilot CLI on Linux and Windows.
 ## [1.0.0] - 2026-12-08
 
 ### Added

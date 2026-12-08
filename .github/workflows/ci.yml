@@ -64,3 +64,44 @@ jobs:
             if [ "$(stat -c %s "$f")" -gt 1048576 ]; then echo "::error file=$f::larger than 1 MB"; fail=1; fi
           done < <(git ls-files)
           exit $fail
+
+  plugin-install:
+    name: Plugin install with Copilot CLI (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Build the plugin and the marketplace
+        run: npm run package
+      - name: Install the plugin from the built marketplace, in an isolated COPILOT_HOME
+        shell: bash
+        env:
+          COPILOT_AUTO_UPDATE: "false"
+        run: |
+          set -euo pipefail
+          npm install --global --no-audit --no-fund @github/copilot@1.0.122
+          export COPILOT_HOME="$RUNNER_TEMP/copilot-home"
+          mkdir -p "$COPILOT_HOME"
+          copilot plugin marketplace add "$GITHUB_WORKSPACE/dist/marketplace"
+          copilot plugin install gitlab-agent-board@gitlab-agent-board
+          copilot plugin list --json | tee "$RUNNER_TEMP/plugins.json"
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const list = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/plugins.json", "utf8"));
+            const row = list.find((p) => p.name === "gitlab-agent-board");
+            if (!row) throw new Error("gitlab-agent-board is not installed");
+            const version = require("./package.json").version;
+            if (row.version !== version) throw new Error(`installed ${row.version}, expected ${version}`);
+            const roots = [path.join(process.env.COPILOT_HOME, "installed-plugins", "gitlab-agent-board", "gitlab-agent-board"), row.source].filter((r) => typeof r === "string" && r.length > 0);
+            const entry = roots.map((r) => path.join(r, "com.github.copilot", "extensions", "gitlab-agent-board", "extension.mjs")).find((f) => fs.existsSync(f));
+            if (!entry) throw new Error("extension.mjs not found in " + roots.join(", "));
+            console.log("installed", row.version, "->", entry);
+          '

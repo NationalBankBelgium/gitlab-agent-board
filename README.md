@@ -25,12 +25,31 @@ Copilot runs the extension with its own Node.js runtime; you do not need to inst
 
 ## Install
 
-Copy this repository (without `.git`, `.github`, `dev`, `test`, `types`, `assets` and `tsconfig.json`) to one of the folders Copilot loads extensions from, as `gitlab-agent-board/`:
+Copilot asks for your approval before it starts the extension the first time. Your organisation's Copilot policy may restrict which marketplaces, plugins and extensions you can use; ask its administrators if an option below is refused.
 
-- `~/.copilot/extensions/gitlab-agent-board/` for yourself, or
-- `.github/extensions/gitlab-agent-board/` in a repository, to share it with the people who work on it.
+### As a Copilot plugin, from this repository's marketplace
 
-It can also be shipped inside a Copilot plugin, under `com.github.copilot/extensions/gitlab-agent-board/`. Copilot asks for your approval before it starts the extension the first time.
+Each release publishes a one-plugin marketplace on the [`plugin` branch](https://github.com/NationalBankBelgium/gitlab-agent-board/tree/plugin):
+
+```
+copilot plugin marketplace add NationalBankBelgium/gitlab-agent-board#plugin
+copilot plugin install gitlab-agent-board@gitlab-agent-board
+```
+
+`copilot plugin update gitlab-agent-board` gets a newer release. Organisations can add this marketplace to their own settings (`extraKnownMarketplaces`) or copy the plugin into their own marketplace.
+
+### From the release zip
+
+Each [GitHub release](https://github.com/NationalBankBelgium/gitlab-agent-board/releases) has a `gitlab-agent-board-plugin-<version>.zip`: the plugin folder (`plugin.json` and `com.github.copilot/extensions/gitlab-agent-board/`), ready to add to a plugin marketplace or to install from a local folder (`copilot plugin install ./gitlab-agent-board-plugin`).
+
+### As a plain extension folder
+
+Copy the shipped files to one of the folders Copilot loads extensions from, as `gitlab-agent-board/`: `~/.copilot/extensions/gitlab-agent-board/` for yourself, or `.github/extensions/gitlab-agent-board/` in a repository, to share it with the people who work on it. The shipped files are:
+
+<!-- shipped-files -->
+`extension.mjs`, `extension.json`, `package.json`, `lib/`, `LICENSE.md`, `README.md`, `CHANGELOG.md`
+
+Everything else (`dev/`, `test/`, `types/`, `assets/`, `.github/`, `tsconfig.json`) is for development only.
 
 ## Open the board
 
@@ -182,14 +201,21 @@ Open the printed `http://127.0.0.1:<port>/<key>/` address. It is the same page a
 The code is plain JavaScript modules (`.mjs`) with [JSDoc](https://jsdoc.app/) types, checked by TypeScript in strict mode; there is no build step, so what you read is what runs.
 
 ```bash
-npm test             # unit, extension and static tests (node --test), no network
+npm test             # unit, extension, package and static tests (node --test), no network
 npm run typecheck    # TypeScript 7 type check (installs typescript and @types/node, without saving them)
 npm run check        # both
+npm run package      # build the plugin and its marketplace into dist/
 ```
 
-Node.js 22 or later. The tests replace the extension SDK with a small stand-in (`test/fixtures/`) and never call GitLab. The static tests check what the extension may import, start and reach.
+Node.js 22 or later. The tests replace the extension SDK with a small stand-in (`test/fixtures/`) and never call GitLab. The static tests check what the extension may import, start and reach. The CI also installs the built plugin with the Copilot CLI, in an isolated `COPILOT_HOME`, on Linux and Windows.
 
-Layout: `extension.mjs` (the entry point Copilot loads), `extension.json` (canvas declaration), `lib/` (configuration, GitLab access, data model, page, server, theme), `dev/` (the local preview server), `test/`, `types/` (types of the extension SDK).
+Layout: `extension.mjs` (the entry point Copilot loads), `extension.json` (canvas declaration), `lib/` (configuration, GitLab access, data model, page, server, theme), `dev/` (the local preview server and the plugin build), `test/`, `types/` (types of the extension SDK).
+
+### Releasing
+
+1. Raise `version` in `package.json` and add its section at the top of `CHANGELOG.md` (the tests check that they match).
+2. Merge to `main`, then create the GitHub release `v<version>` from it.
+3. The `Release` workflow tests the tag, attaches `gitlab-agent-board-plugin-<version>.zip` to the release and publishes the marketplace to the `plugin` branch.
 
 ## Contributing
 
