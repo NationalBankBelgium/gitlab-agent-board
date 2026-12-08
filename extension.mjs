@@ -3,7 +3,7 @@
 import { createCanvas, CanvasError, joinSession } from "@github/copilot-sdk/extension";
 import manifest from "./extension.json" with { type: "json" };
 import { createBoard, demoConfig } from "./lib/board.mjs";
-import { ConfigError, configPath, loadConfig } from "./lib/config.mjs";
+import { ConfigError, boardName, configPath, loadConfig } from "./lib/config.mjs";
 import { GlabError, gitlabClient } from "./lib/glab.mjs";
 import { FINDING_TITLES } from "./lib/model.mjs";
 import { pageHtml } from "./lib/page.mjs";
@@ -85,12 +85,11 @@ const handlers = {
 /**
  * Tell the agent of this session that a human answered a decision, so it can go on at once.
  * @param {any} result   the body returned by board.answer
- * @param {string} project
  */
-async function notifyAgent(result, project) {
+async function notifyAgent(result) {
     if (typeof session?.send !== "function") return false;
     const message = [
-        `${result.by ? `@${result.by}` : "The user"} answered a decision on the GitLab board, from the gitlab-agent-board canvas: ${project}#${result.iid} (${result.title}).`,
+        `${result.by ? `@${result.by}` : "The user"} answered a decision on the GitLab board, from the gitlab-agent-board canvas: ${result.project}#${result.iid} (${result.title}).`,
         `Question: ${result.question}`,
         `Answer (posted as a comment on the issue):`,
         result.comment,
@@ -110,7 +109,7 @@ const canvas = createCanvas({
         if (existing && existing.key === t.key && existing.server.listening) return { url: existing.url, title: existing.title };
         if (existing) stop(ctx.instanceId);
         const board = createBoard({ cfg: t.cfg, gitlab: t.gitlab });
-        const title = `GitLab Agent Board · ${t.cfg.project}${board.demo ? " (demo)" : ""}`;
+        const title = `GitLab Agent Board · ${boardName(t.cfg)}${board.demo ? " (demo)" : ""}`;
         const page = pageHtml(FINDING_TITLES, title);
         let started;
         try {
@@ -120,7 +119,7 @@ const canvas = createCanvas({
                 answer: async (body) => {
                     const result = await board.answer(body);
                     if (result.status === 200 && body?.notifyAgent === true) {
-                        const sent = await notifyAgent(result.body, t.cfg.project).catch((/** @type {Error} */ error) => {
+                        const sent = await notifyAgent(result.body).catch((/** @type {Error} */ error) => {
                             log(`could not notify the agent: ${error.message}`);
                             return false;
                         });

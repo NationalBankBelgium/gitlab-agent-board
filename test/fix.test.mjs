@@ -43,17 +43,19 @@ function fakeGitLab(data) {
 }
 
 test("parseFix accepts only the three fixes, with agent labels", () => {
-    assert.deepEqual(parseFix(cfg, { type: "release-claim", iid: 7, label: AGENT }), { type: "release-claim", iid: 7, label: AGENT });
+    assert.deepEqual(parseFix(cfg, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }), { type: "release-claim", project: "demo/board", iid: 7, label: AGENT });
     assert.equal(parseFix(cfg, { type: "release-claim", iid: 7, label: "status::ready" }), null, "only agent labels");
     assert.equal(parseFix(cfg, { type: "delete-label", label: "type::bug" }), null);
     assert.equal(parseFix(cfg, { type: "align-status", iid: "7" }), null);
     assert.equal(parseFix(cfg, { type: "close-issue", iid: 7 }), null);
+    assert.equal(parseFix(cfg, { type: "release-claim", project: "other/project", iid: 7, label: AGENT }), null, "only projects of the board");
+    assert.equal(parseFix(cfg, { type: "delete-label", label: AGENT, projects: ["other/project"] }), null);
 });
 
 test("release-claim: comment, labels and native Status; waiting when an open issue blocks it", async () => {
     for (const [links, label, native] of [[[], "status::ready", "Status/1"], [[{ link_type: "is_blocked_by", state: "opened" }], "status::waiting", "Status/1"]]) {
         const { gitlab, writes } = fakeGitLab({ issue: { state: "opened", labels: ["status::in-progress", AGENT, "type::task"], updated_at: iso(30) }, links: /** @type {any[]} */ (links) });
-        const result = await applyFix(cfg, gitlab, { type: "release-claim", iid: 7, label: AGENT }, NOW);
+        const result = await applyFix(cfg, gitlab, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }, NOW);
         assert.equal(result.status, 200);
         assert.equal(writes[0][0], "POST");
         assert.match(writes[0][2], /^body=Releasing abandoned claim of jdoe\/copilot-cli\/5b387720@laptop42/);
@@ -64,13 +66,13 @@ test("release-claim: comment, labels and native Status; waiting when an open iss
 
 test("refuses when the finding no longer holds, and changes nothing", async () => {
     const cases = [
-        [{ issue: { state: "opened", labels: [AGENT], updated_at: iso(2) } }, { type: "release-claim", iid: 7, label: AGENT }, /active again/],
-        [{ issue: { state: "opened", labels: ["status::ready"], updated_at: iso(30) } }, { type: "release-claim", iid: 7, label: AGENT }, /no longer carries/],
-        [{ issue: { state: "closed", labels: [AGENT] } }, { type: "release-claim", iid: 7, label: AGENT }, /closed/],
-        [{ labels: [{ name: AGENT, created_at: iso(40), is_project_label: true }], used: [{ iid: 3 }] }, { type: "delete-label", label: AGENT }, /on #3 again/],
-        [{ labels: [{ name: AGENT, created_at: iso(2), is_project_label: true }] }, { type: "delete-label", label: AGENT }, /younger than the lease/],
-        [{ labels: [{ name: AGENT, created_at: iso(40), is_project_label: false }] }, { type: "delete-label", label: AGENT }, /group label/],
-        [{ issue: { state: "opened", labels: ["status::ready", "status::waiting"] } }, { type: "align-status", iid: 7, native: "" }, /2 status labels/],
+        [{ issue: { state: "opened", labels: [AGENT], updated_at: iso(2) } }, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }, /active again/],
+        [{ issue: { state: "opened", labels: ["status::ready"], updated_at: iso(30) } }, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }, /no longer carries/],
+        [{ issue: { state: "closed", labels: [AGENT] } }, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }, /closed/],
+        [{ labels: [{ name: AGENT, created_at: iso(40), is_project_label: true }], used: [{ iid: 3 }] }, { type: "delete-label", label: AGENT, projects: ["demo/board"] }, /demo\/board#3 again/],
+        [{ labels: [{ name: AGENT, created_at: iso(2), is_project_label: true }] }, { type: "delete-label", label: AGENT, projects: ["demo/board"] }, /younger than the lease/],
+        [{ labels: [{ name: AGENT, created_at: iso(40), is_project_label: false }] }, { type: "delete-label", label: AGENT, projects: ["demo/board"] }, /group label/],
+        [{ issue: { state: "opened", labels: ["status::ready", "status::waiting"] } }, { type: "align-status", project: "demo/board", iid: 7, native: "" }, /2 status labels/],
     ];
     for (const [data, action, error] of cases) {
         const { gitlab, writes } = fakeGitLab(/** @type {any} */ (data));
@@ -83,10 +85,10 @@ test("refuses when the finding no longer holds, and changes nothing", async () =
 
 test("delete-label and align-status apply when the finding holds", async () => {
     let fake = fakeGitLab({ labels: [{ name: AGENT, created_at: iso(40), is_project_label: true }], used: [] });
-    assert.equal((await applyFix(cfg, fake.gitlab, { type: "delete-label", label: AGENT }, NOW)).status, 200);
+    assert.equal((await applyFix(cfg, fake.gitlab, { type: "delete-label", label: AGENT, projects: ["demo/board"] }, NOW)).status, 200);
     assert.deepEqual(fake.writes, [["DELETE", `projects/demo%2Fboard/labels/${encodeURIComponent(AGENT)}`]]);
     fake = fakeGitLab({ issue: { state: "opened", labels: ["status::in-progress"] } });
-    assert.equal((await applyFix(cfg, fake.gitlab, { type: "align-status", iid: 7, native: "" }, NOW)).status, 200);
+    assert.equal((await applyFix(cfg, fake.gitlab, { type: "align-status", project: "demo/board", iid: 7, native: "" }, NOW)).status, 200);
     assert.match(fake.writes[0][1], /Status\/2$/, "In progress");
 });
 

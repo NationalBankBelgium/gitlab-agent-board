@@ -74,3 +74,26 @@ test("reports every missing required field", () => {
     });
     assert.throws(() => parseConfig("no block", "b.md"), /no ```toml block/);
 });
+
+test("a board is one project, a list of projects or a group", () => {
+    const base = (/** @type {string} */ board) => `\`\`\`toml
+[board]
+host = "gitlab.example.com"
+${board}
+[status]
+ready = { label = "status::ready", native = "To do" }
+waiting = { label = "status::waiting", native = "To do" }
+in_progress = { label = "status::in-progress", native = "In progress" }
+blocked = { label = "status::blocked", native = "To do" }
+\`\`\`
+`;
+    const one = parseConfig(base('project = "g/a"'), "b.md");
+    assert.deepEqual([one.project, one.projects, one.group], ["g/a", ["g/a"], null]);
+    const many = parseConfig(base('projects = ["g/a", "g/b", "g/a"]'), "b.md");
+    assert.deepEqual([many.project, many.projects, many.group], ["g/a", ["g/a", "g/b"], null], "the first project is the home project");
+    const group = parseConfig(base('group = "g/sub"'), "b.md");
+    assert.deepEqual([group.project, group.projects, group.group], [null, [], "g/sub"]);
+    assert.throws(() => parseConfig(base('project = "g/a"\ngroup = "g"'), "b.md"), /exactly one of/);
+    assert.throws(() => parseConfig(base(""), "b.md"), /exactly one of/);
+    assert.throws(() => parseConfig(base("projects = []"), "b.md"), /board.projects/);
+});

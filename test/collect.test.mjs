@@ -53,7 +53,7 @@ function fakeBoard() {
                 return JSON.stringify({ data: { currentUser: { username: "jdoe" }, project: { open: page(open), labels: page([{ title: "agent::jdoe/copilot-cli/1@pc", createdAt: "2026-12-08T09:00:00Z" }]), closed: page([{ iid: "30", title: "Done", webUrl: "u", closedAt: "2026-12-08T08:00:00Z" }]) } } });
             }
             const notes = { nodes: [{ id: "gid://gitlab/Note/77", body: "[a] Decision needed: Which one?\n\nOptions:\n1. A: a\n2. B: b\n\nRecommendation: 1, because.", createdAt: "2026-12-08T09:00:00Z", system: false, author: { username: "a" } }] };
-            return JSON.stringify({ data: { project: { i1: { notes }, i2: { notes } } } });
+            return JSON.stringify({ data: { p0: { i1: { notes }, i2: { notes } } } });
         }
         calls.push(`rest:${endpoint.replace(/\d+/g, "N")}`);
         if (endpoint.includes("/issues/4/related_merge_requests")) {
@@ -77,8 +77,9 @@ test("a 20-issue board takes one board query, one comments query and one call pe
     assert.equal(calls.length, 6);
     assert.equal(raw.timings?.calls, 6);
     assert.deepEqual(raw.timings?.steps.map((s) => [s.name, s.calls]).sort(), [["board", 1], ["comments and merge requests", 5]]);
-    assert.equal(raw.notes[1][0].id, 77, "the note ID is the number of the GraphQL global ID, as in REST");
-    assert.deepEqual(raw.mergeRequests.map((m) => [m.ref, m.issues, m.mergeStatus]).sort(), [["demo/app!5", [4], "ci_must_pass"], ["demo/app!9", [3], "mergeable"]]);
+    assert.equal(raw.notes["demo/board#1"][0].id, 77, "the note ID is the number of the GraphQL global ID, as in REST");
+    assert.deepEqual(raw.issues.slice(0, 2).map((i) => [i.key, i.ref]), [["demo/board#1", "#1"], ["demo/board#2", "#2"]]);
+    assert.deepEqual(raw.mergeRequests.map((m) => [m.ref, m.issues, m.mergeStatus]).sort(), [["demo/app!5", ["demo/board#4"], "ci_must_pass"], ["demo/app!9", ["demo/board#3"], "mergeable"]]);
 });
 
 test("a second refresh re-reads only the state of known merge requests: three calls in all", async () => {
@@ -89,5 +90,60 @@ test("a second refresh re-reads only the state of known merge requests: three ca
     const raw = await collector.collect(NOW);
     assert.deepEqual([...calls].sort(), ["graphql:board", "graphql:mrs", "graphql:notes"], "no REST call: no issue changed");
     assert.deepEqual(raw.timings?.steps.map((s) => [s.name, s.calls]).sort(), [["board", 1], ["comments", 1], ["known merge requests", 1]], "one round: everything in parallel with the board");
-    assert.deepEqual(raw.mergeRequests.map((m) => [m.ref, m.issues, m.mergeStatus]).sort(), [["demo/app!5", [4], "ci_still_running"], ["demo/app!9", [3], "mergeable"]], "the remembered merge request has its fresh state");
+    assert.deepEqual(raw.mergeRequests.map((m) => [m.ref, m.issues, m.mergeStatus]).sort(), [["demo/app!5", ["demo/board#4"], "ci_still_running"], ["demo/app!9", ["demo/board#3"], "mergeable"]], "the remembered merge request has its fresh state");
+});
+
+test("several projects: one board query each, references with the project outside the home project", async () => {
+    const multi = { ...cfg, project: "demo/board", projects: ["demo/board", "demo/other"], group: null };
+    /** @type {string[]} */
+    const calls = [];
+    const run = async (/** @type {string[]} */ args) => {
+        const query = args.find((a) => a.startsWith("query=")) ?? "";
+        const path = (args.find((a) => a.startsWith("path=")) ?? "").slice(5);
+        if (query.includes("currentUser")) {
+            calls.push(`board:${path}`);
+            const nodes = [node(1, ["status::in-progress", "needs-decision", "type::task", "area::x"])];
+            return JSON.stringify({ data: { currentUser: { username: "jdoe" }, project: { open: page(nodes), labels: page([{ title: "agent::jdoe/copilot-cli/1@pc", createdAt: "2026-12-08T09:00:00Z" }]), closed: page([]) } } });
+        }
+        if (query.includes("notes(last")) {
+            calls.push("notes");
+            assert.match(query, /p0: project\(fullPath: "demo\/board"\) \{ i1: issue/);
+            assert.match(query, /p1: project\(fullPath: "demo\/other"\) \{ i1: issue/);
+            const notes = { nodes: [{ id: "gid://gitlab/Note/5", body: "Decision needed: Which?", createdAt: "2026-12-08T09:00:00Z", system: false, author: { username: "a" } }] };
+            return JSON.stringify({ data: { p0: { i1: { notes } }, p1: { i1: { notes } } } });
+        }
+        calls.push("rest");
+        return JSON.stringify([]);
+    };
+    const raw = await collect(multi, gitlabClient("gitlab.example.com", run), NOW);
+    assert.deepEqual(calls.filter((c) => c.startsWith("board:")).sort(), ["board:demo/board", "board:demo/other"]);
+    assert.equal(calls.filter((c) => c === "notes").length, 1, "comments of both projects in one query");
+    assert.deepEqual(raw.issues.map((i) => [i.key, i.ref]).sort(), [["demo/board#1", "#1"], ["demo/other#1", "demo/other#1"]]);
+    assert.deepEqual(Object.keys(raw.notes).sort(), ["demo/board#1", "demo/other#1"]);
+    assert.deepEqual(raw.labelProjects, { "agent::jdoe/copilot-cli/1@pc": ["demo/board", "demo/other"] });
+});
+
+test("a group board: one group query, its projects' agent labels, epics left out", async () => {
+    const grouped = { ...cfg, project: null, projects: [], group: "demo" };
+    /** @type {string[]} */
+    const calls = [];
+    const run = async (/** @type {string[]} */ args) => {
+        const query = args.find((a) => a.startsWith("query=")) ?? "";
+        if (query.includes("currentUser")) {
+            calls.push("group");
+            assert.match(query, /group\(fullPath: \$path\)/);
+            const a = { ...node(1, ["status::ready", "type::task", "area::x"]), namespace: { fullPath: "demo/app" }, workItemType: { name: "Issue" } };
+            const b = { ...node(2, ["status::ready", "type::task", "area::x"]), namespace: { fullPath: "demo/sub/lib" }, workItemType: { name: "Task" } };
+            const epic = { ...node(3, []), namespace: { fullPath: "demo" }, workItemType: { name: "Epic" } };
+            return JSON.stringify({ data: { currentUser: { username: "jdoe" }, project: { open: page([a, b, epic]), labels: page([]), closed: page([{ iid: "9", title: "E", webUrl: "u", closedAt: "2026-12-08T08:00:00Z", namespace: { fullPath: "demo" }, workItemType: { name: "Epic" } }]) } } });
+        }
+        calls.push("labels");
+        assert.match(query, /p0: project\(fullPath: "demo\/app"\)/);
+        return JSON.stringify({ data: { p0: { labels: { nodes: [{ title: "agent::x/copilot-cli/2@pc", createdAt: "2026-12-07T09:00:00Z" }] } }, p1: { labels: { nodes: [] } } } });
+    };
+    const raw = await collect(grouped, gitlabClient("gitlab.example.com", run), NOW);
+    assert.deepEqual(calls, ["group", "labels"]);
+    assert.deepEqual(raw.issues.map((i) => i.ref), ["demo/app#1", "demo/sub/lib#2"], "no home project: every reference names its project; the epic is left out");
+    assert.deepEqual(raw.closed, [], "closed epics are left out too");
+    assert.deepEqual(raw.labelProjects, { "agent::x/copilot-cli/2@pc": ["demo/app"] });
 });

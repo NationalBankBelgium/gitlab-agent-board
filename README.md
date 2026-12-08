@@ -122,7 +122,7 @@ How people and agents share the board of this repository: ...
 ```toml
 [board]
 host = "gitlab.example.com"           # GitLab host that glab is logged in to
-project = "group/project"             # full path of the project that holds the issues
+project = "group/project"             # the project that holds the issues; or projects = [...], or group = "..."
 title_pattern = '^\[[A-Z]+\d+\] '     # optional: regular expression every issue title matches
 
 [status]
@@ -146,13 +146,17 @@ lease_hours = 24                      # default: 24
 | Field | Required | Meaning |
 |---|---|---|
 | `board.host` | yes | GitLab host of the board. |
-| `board.project` | yes | Full path of the project that holds the issues. |
+| `board.project` | one of the three | Full path of the project that holds the issues. Its issues are written `#12`. |
+| `board.projects` | one of the three | Several projects on one board, for example `["group/app", "group/docs"]`. The first is the home project: its issues are written `#12`, the others `group/docs#12`. |
+| `board.group` | one of the three | Every project of a group and its subgroups, for example `"group"`. Issues are written with their project, `group/app#12`; group epics are left out. A large group takes longer to load (50 open issues per query). |
 | `board.title_pattern` | no | Regular expression every issue title matches; other titles are reported as info. |
 | `status.<role>` | yes, all four | The `label` of each role and the `native` work item Status it maps to (compared without regard to case). |
 | `decision.label` | no | The label of issues waiting on a human decision. |
 | `labels.required_scopes` | no | Scopes of which every open issue carries exactly one label. The status scope is shown as the status; the others get a breakdown. |
 | `agent.label_prefix` | no | Prefix of agent labels. |
 | `agent.lease_hours` | no | Length of a claim's lease. |
+
+With several projects or a group, everything works per project: the board check compares each issue's `## Relationships` section with its links relative to its own project, answers and fixes go to the issue's project, and an orphan agent label is deleted from each board project that has it. The open board link goes to the home project's board, or to the group's board.
 
 The parser reads this subset of TOML: tables, bare and quoted keys, strings, numbers, booleans, arrays and inline tables. Other keys are ignored.
 

@@ -56,9 +56,9 @@ test("answering from the canvas tells the agent, and get_answers returns the ans
         assert.equal(state.canNotifyAgent, true);
         const open = state.decisions.find((/** @type {any} */ d) => !d.answer);
         const before = await getAnswers({ instanceId: "p3", input: {} });
-        assert.ok(before.waiting.includes(open.iid));
+        assert.ok(before.waiting.includes(open.ref));
 
-        const result = await post(`${opened.url}api/answer`, { iid: open.iid, noteId: open.question.noteId, choice: 2, note: "", notifyAgent: true });
+        const result = await post(`${opened.url}api/answer`, { project: open.project, iid: open.iid, noteId: open.question.noteId, choice: 2, note: "", notifyAgent: true });
         assert.equal(result.status, 200);
         assert.equal(result.body.agentNotified, true);
         const sent = g.__copilotSent.at(-1);
@@ -69,7 +69,7 @@ test("answering from the canvas tells the agent, and get_answers returns the ans
         const answered = after.answered.find((/** @type {any} */ a) => a.iid === open.iid);
         assert.equal(answered.answer.choice, 2);
         assert.equal(answered.answer.option, "XLSX: what finance uses, one more library");
-        assert.ok(!after.waiting.includes(open.iid));
+        assert.ok(!after.waiting.includes(open.ref));
     } finally {
         canvas.onClose({ instanceId: "p3" });
     }

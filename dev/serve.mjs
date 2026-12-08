@@ -8,7 +8,7 @@
 
 import process from "node:process";
 import { createBoard } from "../lib/board.mjs";
-import { loadConfig } from "../lib/config.mjs";
+import { boardName, loadConfig } from "../lib/config.mjs";
 import { demoConfig } from "../lib/demo.mjs";
 import { gitlabClient } from "../lib/glab.mjs";
 import { FINDING_TITLES } from "../lib/model.mjs";
@@ -23,7 +23,7 @@ if (mode !== "--demo" && !(mode === "--config" && file)) {
 
 const cfg = mode === "--demo" ? demoConfig() : await loadConfig(file);
 const board = createBoard({ cfg, gitlab: mode === "--demo" ? null : gitlabClient(cfg.host) });
-const title = `GitLab Agent Board · ${cfg.project}${board.demo ? " (demo)" : ""}`;
+const title = `GitLab Agent Board · ${boardName(cfg)}${board.demo ? " (demo)" : ""}`;
 const page = pageHtml(FINDING_TITLES, title);
 const { server, url } = await startServer({
     page: () => page,

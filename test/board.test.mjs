@@ -31,7 +31,7 @@ const rawNote = (/** @type {number} */ id, /** @type {string} */ body, /** @type
 test("posts the answer as a comment when the question is still open", async () => {
     const { client, posts } = fakeGlab({ notes: [rawNote(5, QUESTION, "2026-12-01T10:00:00Z")] });
     const board = createBoard({ cfg: demoConfig(), gitlab: client });
-    const result = await board.answer({ iid: 7, noteId: 5, choice: 2, note: "because B" });
+    const result = await board.answer({ project: "demo/board", iid: 7, noteId: 5, choice: 2, note: "because B" });
     assert.equal(result.status, 200);
     assert.equal(posts.length, 1);
     assert.deepEqual(posts[0].slice(0, 6), ["api", "--hostname", "gitlab.example.com", "--method", "POST", "projects/demo%2Fboard/issues/7/notes"]);
@@ -47,7 +47,7 @@ test("refuses to answer a changed, answered or withdrawn question", async () => 
     ];
     for (const { fixture, error } of cases) {
         const { client, posts } = fakeGlab(fixture);
-        const result = await createBoard({ cfg: demoConfig(), gitlab: client }).answer({ iid: 7, noteId: 5, choice: 1, note: "" });
+        const result = await createBoard({ cfg: demoConfig(), gitlab: client }).answer({ project: "demo/board", iid: 7, noteId: 5, choice: 1, note: "" });
         assert.equal(result.status, 409);
         assert.match(/** @type {{error: string}} */ (result.body).error, error);
         assert.equal(posts.length, 0);
@@ -57,7 +57,7 @@ test("refuses to answer a changed, answered or withdrawn question", async () => 
 test("validates the request before calling GitLab", async () => {
     const { client, posts } = fakeGlab({ notes: [] });
     const board = createBoard({ cfg: demoConfig(), gitlab: client });
-    for (const body of [{}, { iid: "7", noteId: 5 }, { iid: 7, noteId: 5, choice: "1" }, { iid: 7, noteId: 5, note: "x".repeat(2001) }]) {
+    for (const body of [{}, { project: "demo/board", iid: "7", noteId: 5 }, { project: "demo/board", iid: 7, noteId: 5, choice: "1" }, { project: "demo/board", iid: 7, noteId: 5, note: "x".repeat(2001) }, { project: "other/project", iid: 7, noteId: 5 }]) {
         assert.equal((await board.answer(body)).status, 400);
     }
     assert.equal(posts.length, 0);
@@ -69,7 +69,7 @@ test("demo board: answering updates the state, then the question counts as answe
     const before = await board.state(false);
     const open = before.decisions.find((d) => !d.answer);
     assert.ok(open?.question);
-    const posted = await board.answer({ iid: open.iid, noteId: open.question.noteId, choice: 2, note: "" });
+    const posted = await board.answer({ project: "demo/board", iid: open.iid, noteId: open.question.noteId, choice: 2, note: "" });
     assert.equal(posted.status, 200);
     assert.deepEqual(
         (({ iid, title, question, by }) => ({ iid, title, question, by }))(/** @type {any} */ (posted.body)),
@@ -79,7 +79,7 @@ test("demo board: answering updates the state, then the question counts as answe
     now += 1000;
     const after = await board.state(false);
     assert.equal(after.decisions.find((d) => d.iid === open.iid)?.answer?.choice, 2);
-    assert.equal((await board.answer({ iid: open.iid, noteId: open.question.noteId, choice: 1, note: "" })).status, 409);
+    assert.equal((await board.answer({ project: "demo/board", iid: open.iid, noteId: open.question.noteId, choice: 1, note: "" })).status, 409);
     const answers = await board.answers(false);
     assert.deepEqual(answers.answered.map((a) => [a.iid, a.answer.choice]).sort(), [[open.iid, 2], [21, 2]]);
     assert.deepEqual(answers.waiting, []);
