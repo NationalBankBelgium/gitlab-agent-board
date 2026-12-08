@@ -49,9 +49,9 @@ test("listens on the loopback interface only and reaches no other host", async (
     }
 });
 
-test("has no dependencies and no install scripts", async () => {
+test("has no runtime dependencies and no install scripts", async () => {
     const pkg = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8"));
-    assert.equal(pkg.dependencies, undefined);
-    assert.equal(pkg.devDependencies, undefined);
+    assert.equal(pkg.dependencies, undefined, "nothing is installed where Copilot runs the extension");
+    assert.deepEqual(Object.keys(pkg.devDependencies ?? {}).sort(), ["@types/node", "typescript"], "development tools only: the type check");
     for (const script of ["preinstall", "install", "postinstall", "prepare"]) assert.equal(pkg.scripts?.[script], undefined);
 });

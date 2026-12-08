@@ -219,13 +219,14 @@ Open the printed `http://127.0.0.1:<port>/<key>/` address. It is the same page a
 The code is plain JavaScript modules (`.mjs`) with [JSDoc](https://jsdoc.app/) types, checked by TypeScript in strict mode; there is no build step, so what you read is what runs.
 
 ```bash
-npm test             # unit, extension, package and static tests (node --test), no network
-npm run typecheck    # TypeScript 7 type check (installs typescript and @types/node the first time, without saving them)
+npm ci               # once: the development tools of package-lock.json (TypeScript, Node.js types)
+npm test             # unit, extension, package and static tests (node --test), no network, no install needed
+npm run typecheck    # TypeScript 7 type check (tsc -p tsconfig.json)
 npm run check        # both
 npm run package      # build the plugin and its marketplace into dist/
 ```
 
-Node.js 22 or later. The tests replace the extension SDK with a small stand-in (`test/fixtures/`) and never call GitLab. The static tests check what the extension may import, start and reach. The CI also installs the built plugin with the Copilot CLI, in an isolated `COPILOT_HOME`, on Linux and Windows.
+Node.js 22 or later. The extension has no runtime dependencies; `devDependencies` holds the type-check tools only, which are never shipped. The tests replace the extension SDK with a small stand-in (`test/fixtures/`) and never call GitLab. The static tests check what the extension may import, start and reach. The CI also installs the built plugin with the Copilot CLI, in an isolated `COPILOT_HOME`, on Linux and Windows.
 
 Layout: `extension.mjs` (the entry point Copilot loads), `extension.json` (canvas declaration), `lib/` (configuration, GitLab access, data model, page, server, theme), `dev/` (the local preview server and the plugin build), `test/`, `types/` (types of the extension SDK).
 
