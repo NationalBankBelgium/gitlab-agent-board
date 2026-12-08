@@ -9,6 +9,8 @@ A [GitHub Copilot](https://docs.github.com/en/copilot) canvas extension for a **
 - **Issues closed** per hour (last 24 hours) and per day (last 7 days).
 - **Board check:** inconsistencies in claims, labels, the native work item Status and blocks / blocked-by relationships.
 
+**Mine only**, in the header, narrows the decisions, claims, merge requests and findings to what concerns you (the user `glab` is logged in as): issues assigned to you, the claims of your agents (agent IDs that start with your username), merge requests you wrote or review. Status and issues closed stay for the whole board. The choice is remembered per board.
+
 The agent reads the same information through canvas actions: `refresh` and `get_summary` (counts, decisions, expired claims, merge request gates, board check problems), and `get_answers` (the decisions a human has answered that the agent has not acted on yet).
 
 ![The board with demo data](assets/preview.png)

@@ -68,3 +68,16 @@ test("relationships section: references, other projects, links and remarks", () 
     assert.deepEqual([...(refs?.blocks ?? [])], ["#20"]);
     assert.equal(relationshipsSection("g/p", "no section"), null);
 });
+
+test("mine: what concerns the current user (@jdoe in the demo)", () => {
+    const state = buildState(demoConfig(), demoRaw(NOW), NOW);
+    assert.deepEqual(state.claims.map((c) => [c.agent.split("/")[0], c.mine]).sort(), [["asmith", false], ["jdoe", true], ["jdoe", true]], "the agents of jdoe, by the user in the agent ID");
+    const mr = (/** @type {string} */ ref) => state.mergeRequests.find((m) => m.ref === ref)?.mine;
+    assert.equal(mr("demo/app!42"), true, "jdoe reviews it, although asmith wrote it");
+    assert.equal(mr("demo/app!41"), true, "jdoe wrote it");
+    assert.deepEqual(state.orphanLabels.map((o) => [o.label.split("/")[0], o.mine]), [["agent::kpatel", false]]);
+    assert.equal(state.decisions.find((d) => d.iid === 21)?.mine, false, "assigned to asmith");
+    assert.equal(state.findings.find((f) => f.kind === "status-mismatch")?.mine, true, "#26 is assigned to jdoe");
+    const upper = buildState(demoConfig(), { ...demoRaw(NOW), me: "JDOE" }, NOW);
+    assert.equal(upper.claims.filter((c) => c.mine).length, 2, "usernames compare without regard to case");
+});
