@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import http from "node:http";
+import { register } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+
+register("./fixtures/sdk-hooks.mjs", import.meta.url);
+await import("../extension.mjs");
+const g = /** @type {any} */ (globalThis);
+
+/** @param {string} url */
+function get(url) {
+    return new Promise((resolve, reject) => {
+        http.get(url, (res) => {
+            let body = "";
+            res.on("data", (c) => (body += c));
+            res.on("end", () => resolve({ status: res.statusCode, body }));
+        }).on("error", reject);
+    });
+}
+
+test("the extension declares its canvas and joins the session", () => {
+    assert.equal(g.__copilotCanvases.length, 1);
+    const canvas = g.__copilotCanvases[0];
+    assert.equal(canvas.id, "gitlab-agent-board");
+    assert.deepEqual(canvas.actions.map((/** @type {any} */ a) => [a.name, typeof a.handler]), [["refresh", "function"], ["get_summary", "function"]]);
+    assert.deepEqual(g.__copilotSession.canvases, [canvas]);
+});
+
+test("opens the demo board, serves it and answers the agent actions", async () => {
+    const canvas = g.__copilotCanvases[0];
+    const opened = await canvas.open({ instanceId: "p1", input: { demo: true } });
+    assert.match(opened.url, /^http:\/\/127\.0\.0\.1:\d+\/[\w-]{32}\/$/);
+    assert.match(opened.title, /demo\/board \(demo\)/);
+    const page = /** @type {{status: number, body: string}} */ (await get(opened.url));
+    assert.equal(page.status, 200);
+    const state = JSON.parse(/** @type {{body: string}} */ (await get(`${opened.url}api/state`)).body);
+    assert.equal(state.project, "demo/board");
+    const summary = await canvas.actions[0].handler({ instanceId: "p1" });
+    assert.equal(summary.counts.open, 10);
+    assert.equal((await canvas.open({ instanceId: "p1", input: { demo: true } })).url, opened.url, "reopening keeps the server");
+    canvas.onClose({ instanceId: "p1" });
+    await assert.rejects(canvas.actions[1].handler({ instanceId: "p1" }), (/** @type {any} */ e) => e.code === "not_open");
+});
+
+test("reports a missing or invalid configuration as a canvas error", async () => {
+    const canvas = g.__copilotCanvases[0];
+    const dir = await mkdtemp(path.join(os.tmpdir(), "gab-"));
+    try {
+        await assert.rejects(canvas.open({ instanceId: "p2", input: {}, session: { workingDirectory: dir } }), (/** @type {any} */ e) => e.code === "invalid_config" && /not found/.test(e.message));
+        await writeFile(path.join(dir, "board.md"), "```toml\n[board]\nhost = \"x\"\n```\n");
+        await assert.rejects(canvas.open({ instanceId: "p2", input: { config: "board.md" }, session: { workingDirectory: dir } }), (/** @type {any} */ e) => e.code === "invalid_config" && /board\.project/.test(e.message));
+        await assert.rejects(canvas.open({ instanceId: "p2", input: { config: 3 } }), (/** @type {any} */ e) => e.code === "invalid_input");
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
+});

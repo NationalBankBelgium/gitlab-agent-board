@@ -1,0 +1,11 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-08
+
+### Added
+
+- Canvas `gitlab-agent-board` for a GitLab issue board shared by people and AI agents: decisions waiting on a human (answered from the canvas as an issue comment), agent claims and their leases, status per required label scope, related merge requests and what blocks each, issues closed in the last 24 hours and 7 days, and the board check findings.
+- Agent actions `refresh` and `get_summary`.
+- Configuration from `docs/agents/board.md` (a `toml` block), and fictional demo data with `{ "demo": true }`.

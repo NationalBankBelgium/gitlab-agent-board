@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Unit, extension and static tests
+        run: npm test
+
+  typecheck:
+    name: Type check (TypeScript 7)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: tsc --checkJs (strict)
+        run: npm run typecheck
+
+  package:
+    name: Package contents
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: No symlinks, binaries, node_modules or large files
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail=0
+          if [ -n "$(git ls-files -s | awk '$1 == "120000"')" ]; then echo "::error::symlinks are not allowed"; fail=1; fi
+          if git ls-files | grep -E '(^|/)node_modules/'; then echo "::error::node_modules must not be committed"; fail=1; fi
+          if git ls-files | grep -Ei '\.(exe|dll|so|dylib|node|wasm|jar|bin)$'; then echo "::error::binaries are not allowed"; fail=1; fi
+          while IFS= read -r f; do
+            if [ "$(stat -c %s "$f")" -gt 1048576 ]; then echo "::error file=$f::larger than 1 MB"; fail=1; fi
+          done < <(git ls-files)
+          exit $fail

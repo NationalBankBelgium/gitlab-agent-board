@@ -1,0 +1,193 @@
+# GitLab Agent Board
+
+A [GitHub Copilot](https://docs.github.com/en/copilot) canvas extension for a **GitLab issue board shared by people and AI agents**. Several agent sessions (Copilot CLI, the Copilot app, VS Code, Claude Code, ...) and their humans work the same board in parallel; this canvas shows, on one screen, what needs a human and where the work stands:
+
+- **Waiting on you:** issues that wait on a human decision, with the agent's question, its options and its recommendation. You answer with a button; the answer is posted as a comment on the issue, so the board stays the single source of truth.
+- **Agents and claims:** which agent session holds which issue, and how much of its lease is left. Expired claims and agent labels left on no issue are flagged.
+- **Status:** open issues per status, overall and per value of every other required label scope (for example area and team).
+- **Merge requests** related to the issues, each with the first thing that blocks its merge: draft, conflict, pipeline, unresolved threads, approvals, rebase, ...
+- **Issues closed** per hour (last 24 hours) and per day (last 7 days).
+- **Board check:** inconsistencies in claims, labels, the native work item Status and blocks / blocked-by relationships.
+
+The agent can read the same information through two canvas actions, `refresh` and `get_summary`.
+
+![The board with demo data](assets/preview.png)
+
+Everything runs on your computer, as you: the extension calls GitLab only through the [GitLab CLI](https://gitlab.com/gitlab-org/cli) (`glab`), with your own login. It works with any GitLab host (gitlab.com or self-managed). It contains no platform-specific code; it is tested on Windows and Linux.
+
+## Requirements
+
+- GitHub Copilot with extension support: the GitHub Copilot app (canvas extensions), or Copilot CLI with extensions enabled.
+- `glab` on the `PATH`, logged in to the board's host (`glab auth login --hostname <host>`, check with `glab auth status`).
+- A GitLab project whose issue board follows the conventions below, described in a `docs/agents/board.md` file.
+
+Copilot runs the extension with its own Node.js runtime; you do not need to install Node.js to use it.
+
+## Install
+
+Copy this repository (without `.git`, `.github` and `test`) to one of the folders Copilot loads extensions from, as `gitlab-agent-board/`:
+
+- `~/.copilot/extensions/gitlab-agent-board/` for yourself, or
+- `.github/extensions/gitlab-agent-board/` in a repository, to share it with the people who work on it.
+
+It can also be shipped inside a Copilot plugin, under `com.github.copilot/extensions/gitlab-agent-board/`. Copilot asks for your approval before it starts the extension the first time.
+
+## Open the board
+
+Ask the agent, or call the canvas yourself:
+
+```
+open_canvas gitlab-agent-board
+open_canvas gitlab-agent-board { "config": "path/to/board.md" }
+open_canvas gitlab-agent-board { "demo": true }
+```
+
+Without `config`, the canvas reads `docs/agents/board.md` in the session's working directory. `demo: true` shows fictional sample data and needs no GitLab access.
+
+The page refreshes every minute. The data is cached for a minute; after that the cached data is shown while fresh data is collected in the background. **Refresh** waits for fresh data.
+
+## The board conventions
+
+The canvas expects the conventions below. They let several agents and people share a board without doing the same work twice.
+
+- **Status labels.** Every open issue carries exactly one status label with one of four roles: *ready* (can be picked up), *waiting* (blocked by another open issue on the board), *in progress*, *blocked* (waiting on something outside the board). Each role maps to a native work item Status (To do, In progress, ...), and the two are kept in sync.
+- **Decision label.** An issue that waits on a human decision carries the decision label (for example `needs-decision`) **next to** its status, so an issue in progress keeps its status and its claim while the human decides.
+- **Agent labels.** Each agent session has a unique ID such as `jdoe/copilot-cli/5b387720@laptop42` (`<user>/<tool>/<session>@<host>`). It claims an issue by adding its scoped label `agent::<agent ID>`, and deletes that label when the session ends. A claim is a **lease** (24 hours by default) renewed by every update of the issue; an older claim is abandoned.
+- **Required scopes.** Every open issue carries one label of each required scope, for example `status::`, `type::`, `area::`, `team::`.
+- **Relationships in two places.** Blocks / is blocked by links are GitLab linked items **and** a `## Relationships` section at the end of the description, kept in sync:
+
+  ```markdown
+  ## Relationships
+
+  - **Blocked by:** #12 [T12], other-group/other-project#3
+  - **Blocks:** #20 [T20]
+  ```
+
+  Text in parentheses is a remark and is ignored. Other lines (for example `- **Related:** #7`) are allowed and not compared.
+
+### Questions and answers
+
+An agent that needs a decision adds the decision label and comments:
+
+```text
+[<agent ID>] Decision needed: <question>
+
+<optional context>
+
+Options:
+1. <option>: <consequence>
+2. <option>: <consequence>
+
+Recommendation: <option number>, because <reason>.
+```
+
+The answer is a later comment that starts with `Decision:`, followed by an option number or by free text:
+
+```text
+Decision: 2. <option>
+
+<optional note>
+```
+
+The canvas posts exactly that, as you, after you confirm, and only if the question is still the latest one, unanswered, and the issue still carries the decision label. The agent then reads the answer, removes the decision label and goes on.
+
+## The configuration: docs/agents/board.md
+
+A Markdown file for people, with one fenced `toml` block that the canvas reads (only the first `toml` block counts):
+
+````markdown
+# Issue board
+
+How people and agents share the board of this repository: ...
+
+```toml
+[board]
+host = "gitlab.example.com"           # GitLab host that glab is logged in to
+project = "group/project"             # full path of the project that holds the issues
+title_pattern = '^\[[A-Z]+\d+\] '     # optional: regular expression every issue title matches
+
+[status]
+ready       = { label = "status::ready",       native = "To do" }
+waiting     = { label = "status::waiting",     native = "To do" }
+in_progress = { label = "status::in-progress", native = "In progress" }
+blocked     = { label = "status::blocked",     native = "To do" }
+
+[decision]
+label = "needs-decision"              # default: needs-decision
+
+[labels]
+required_scopes = ["status", "type", "area", "team"]
+
+[agent]
+label_prefix = "agent::"              # default: agent::
+lease_hours = 24                      # default: 24
+```
+````
+
+| Field | Required | Meaning |
+|---|---|---|
+| `board.host` | yes | GitLab host of the board. |
+| `board.project` | yes | Full path of the project that holds the issues. |
+| `board.title_pattern` | no | Regular expression every issue title matches; other titles are reported as info. |
+| `status.<role>` | yes, all four | The `label` of each role and the `native` work item Status it maps to (compared without regard to case). |
+| `decision.label` | no | The label of issues waiting on a human decision. |
+| `labels.required_scopes` | no | Scopes of which every open issue carries exactly one label. The status scope is shown as the status; the others get a breakdown. |
+| `agent.label_prefix` | no | Prefix of agent labels. |
+| `agent.lease_hours` | no | Length of a claim's lease. |
+
+The parser reads this subset of TOML: tables, bare and quoted keys, strings, numbers, booleans, arrays and inline tables. Other keys are ignored.
+
+## The board check
+
+| Finding | Level | Meaning |
+|---|---|---|
+| `expired-claim` | problem | An agent label on an issue not updated for longer than the lease. |
+| `orphan-agent-label` | problem (info within the lease) | An agent label on no open issue. |
+| `status-mismatch` | problem | The status label and the native work item Status disagree. |
+| `missing-scope-label` | problem | An open issue without a label of a required scope. |
+| `multiple-status-labels` | problem | More than one status label. |
+| `multiple-agent-labels` | problem | More than one agent label. |
+| `relationships-out-of-sync` | problem | Linked items differ from the `## Relationships` section. |
+| `waiting-without-open-blocker` | problem | Waiting, but none of its blockers is open. |
+| `ready-but-blocked` | problem | Ready, but blocked by an open issue. |
+| `decision-without-question` | problem | The decision label, but no `Decision needed:` comment among the latest 100. |
+| `agent-label-without-active-status` | info | An agent label on an issue that is neither in progress nor blocked. |
+| `title-convention` | info | The title does not match `title_pattern`. |
+
+## What it reaches, and how it is protected
+
+- **GitLab, through `glab` only.** `lib/glab.mjs` is the only place that starts a process: `glab`, with an argument list, without a shell, with a timeout and an output cap. The extension never reads or stores a token.
+- **Reads:** open issues (status, labels, description, linked items, assignees), agent labels, issues closed in the last 7 days, the open merge requests that close an open issue (GraphQL); the latest 100 comments of issues with the decision label, and the merge requests related to issues in progress, blocked or waiting on a decision (REST, one issue at a time, up to 40 issues).
+- **Writes:** one thing only, when you confirm it on the page: a comment with your answer on an issue waiting on a decision.
+- **Local page.** A server on `127.0.0.1` with a random port. Every route sits under a random key that only the canvas receives, the `Host` header must name this server, answers must be same-origin JSON posts, and the page cannot be framed. The page loads nothing from elsewhere (no fonts, scripts or images from the internet) and builds every element from text, never from HTML in the data.
+- **No dependencies.** Node.js built-ins and the extension SDK that Copilot provides; nothing to install.
+
+## Theme
+
+`lib/theme.mjs` holds the colours, fonts and an optional header symbol (an inline SVG string, empty by default). The colours and fonts follow the visual style of the National Bank of Belgium. A distribution can replace this one file to rebrand the page. The fonts (Fraunces, Barlow, JetBrains Mono) are used when installed; otherwise the page falls back to Georgia, Segoe UI or Arial, and Consolas.
+
+## Development
+
+The code is plain JavaScript modules (`.mjs`) with [JSDoc](https://jsdoc.app/) types, checked by TypeScript in strict mode; there is no build step, so what you read is what runs.
+
+```bash
+npm test             # unit, extension and static tests (node --test), no network
+npm run typecheck    # TypeScript 7 type check (installs typescript and @types/node, without saving them)
+npm run check        # both
+```
+
+Node.js 22 or later. The tests replace the extension SDK with a small stand-in (`test/fixtures/`) and never call GitLab. The static tests check what the extension may import, start and reach.
+
+Layout: `extension.mjs` (the entry point Copilot loads), `extension.json` (canvas declaration), `lib/` (configuration, GitLab access, data model, page, server, theme), `test/`, `types/` (types of the extension SDK).
+
+## Contributing
+
+Issues and pull requests are welcome. Keep the extension free of runtime dependencies, keep every process start in `lib/glab.mjs`, and add a test for each behaviour you change. `npm run check` must pass; the CI runs it on Linux and Windows.
+
+Report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## Licence
+
+[European Union Public Licence v. 1.2](LICENSE) (EUPL-1.2). Copyright © National Bank of Belgium.
+
+Inspired by the [agent-session-board](https://github.com/github/awesome-copilot/tree/main/extensions/agent-session-board) extension of awesome-copilot, which does the same for GitHub repositories.
