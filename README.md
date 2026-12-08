@@ -220,7 +220,7 @@ The code is plain JavaScript modules (`.mjs`) with [JSDoc](https://jsdoc.app/) t
 
 ```bash
 npm test             # unit, extension, package and static tests (node --test), no network
-npm run typecheck    # TypeScript 7 type check (installs typescript and @types/node, without saving them)
+npm run typecheck    # TypeScript 7 type check (installs typescript and @types/node the first time, without saving them)
 npm run check        # both
 npm run package      # build the plugin and its marketplace into dist/
 ```

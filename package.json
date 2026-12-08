@@ -18,7 +18,7 @@
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
-    "typecheck": "npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts typescript@7.0.2 @types/node@24.19.4 && tsc -p tsconfig.json",
+    "typecheck": "node dev/typecheck.mjs",
     "check": "npm run typecheck && npm test",
     "demo": "node dev/serve.mjs --demo",
     "serve": "node dev/serve.mjs --config",

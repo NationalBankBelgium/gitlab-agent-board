@@ -17,6 +17,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Changed
 
 - Faster refresh: the board, the agent labels, the closed issues and the closing merge requests come in one GraphQL query; decision comments are batched; related merge requests are looked up again only for issues that changed, and the state of known ones is read in one query. A refresh after the first is usually one round of three glab calls (about 6 s instead of 15 s or more on a 20-issue board). The page header shows the time and number of calls. glab runs without its update check, telemetry and prompts.
+- `npm run typecheck` installs TypeScript and the Node.js types only when they are missing, then runs `tsc`: under a second when they are installed.
 
 ## [1.0.0] - 2026-12-08
 
