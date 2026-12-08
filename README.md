@@ -25,7 +25,7 @@ Copilot runs the extension with its own Node.js runtime; you do not need to inst
 
 ## Install
 
-Copy this repository (without `.git`, `.github` and `test`) to one of the folders Copilot loads extensions from, as `gitlab-agent-board/`:
+Copy this repository (without `.git`, `.github`, `test`, `types`, `assets` and `tsconfig.json`) to one of the folders Copilot loads extensions from, as `gitlab-agent-board/`:
 
 - `~/.copilot/extensions/gitlab-agent-board/` for yourself, or
 - `.github/extensions/gitlab-agent-board/` in a repository, to share it with the people who work on it.
@@ -188,6 +188,6 @@ Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Licence
 
-[European Union Public Licence v. 1.2](LICENSE) (EUPL-1.2). Copyright © National Bank of Belgium.
+Copyright 2026 National Bank of Belgium. Licensed under the [European Union Public Licence](LICENSE.md) (EUPL), version 1.2 or, as soon as they are approved by the European Commission, subsequent versions of the EUPL.
 
 Inspired by the [agent-session-board](https://github.com/github/awesome-copilot/tree/main/extensions/agent-session-board) extension of awesome-copilot, which does the same for GitHub repositories.
