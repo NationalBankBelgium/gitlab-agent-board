@@ -12,7 +12,7 @@ const iso = (/** @type {number} */ hoursAgo) => new Date(NOW - hoursAgo * 3600 *
 
 /**
  * A fake glab that answers from a small in-memory project and records every write.
- * @param {{issue?: any, links?: any[], labels?: any[], used?: any[]}} data
+ * @param {{issue?: any, links?: any[], labels?: any[], used?: any[], notes?: any[], native?: string}} data
  */
 function fakeGitLab(data) {
     /** @type {string[][]} */
@@ -27,12 +27,13 @@ function fakeGitLab(data) {
                 return JSON.stringify({ data: { workItemUpdate: { errors: [] } } });
             }
             const statuses = ["To do", "In progress", "Done"].map((name, i) => ({ id: `gid://gitlab/WorkItems::Statuses::SystemDefined::Status/${i + 1}`, name }));
-            return JSON.stringify({ data: { project: { workItems: { nodes: [{ id: "gid://gitlab/WorkItem/7", workItemType: { widgetDefinitions: [{ type: "STATUS", allowedStatuses: statuses }] } }] } } } });
+            return JSON.stringify({ data: { project: { workItems: { nodes: [{ id: "gid://gitlab/WorkItem/7", widgets: [{}, { status: { name: data.native ?? "In progress" } }], workItemType: { widgetDefinitions: [{ type: "STATUS", allowedStatuses: statuses }] } }] } } } });
         }
         if (method !== "GET") {
             writes.push([method, endpoint, ...args.filter((a) => /^(body|add_labels|remove_labels)=/.test(a))]);
             return JSON.stringify({ id: 1 });
         }
+        if (/\/issues\/\d+\/notes\?/.test(endpoint)) return JSON.stringify(data.notes ?? []);
         if (/\/issues\/\d+\/links$/.test(endpoint)) return JSON.stringify(data.links ?? []);
         if (/\/issues\/\d+$/.test(endpoint)) return JSON.stringify(data.issue);
         if (endpoint.includes("/labels?search=")) return JSON.stringify(data.labels ?? []);
@@ -44,6 +45,8 @@ function fakeGitLab(data) {
 
 test("parseFix accepts only the three fixes, with agent labels", () => {
     assert.deepEqual(parseFix(cfg, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }), { type: "release-claim", project: "demo/board", iid: 7, label: AGENT });
+    assert.deepEqual(parseFix(cfg, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT, seen: "2026-12-08T10:00:00Z" })?.type, "release-claim");
+    assert.equal(/** @type {any} */ (parseFix(cfg, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT, seen: "yesterday" }))?.seen, undefined, "an invalid time is ignored");
     assert.equal(parseFix(cfg, { type: "release-claim", iid: 7, label: "status::ready" }), null, "only agent labels");
     assert.equal(parseFix(cfg, { type: "delete-label", label: "type::bug" }), null);
     assert.equal(parseFix(cfg, { type: "align-status", iid: "7" }), null);
@@ -52,22 +55,50 @@ test("parseFix accepts only the three fixes, with agent labels", () => {
     assert.equal(parseFix(cfg, { type: "delete-label", label: AGENT, projects: ["other/project"] }), null);
 });
 
-test("release-claim: comment, labels and native Status; waiting when an open issue blocks it", async () => {
+test("release-claim: labels and native Status first, then the comment; waiting when an open issue blocks it", async () => {
     for (const [links, label, native] of [[[], "status::ready", "Status/1"], [[{ link_type: "is_blocked_by", state: "opened" }], "status::waiting", "Status/1"]]) {
-        const { gitlab, writes } = fakeGitLab({ issue: { state: "opened", labels: ["status::in-progress", AGENT, "type::task"], updated_at: iso(30) }, links: /** @type {any[]} */ (links) });
-        const result = await applyFix(cfg, gitlab, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }, NOW);
+        const updated = iso(30);
+        const { gitlab, writes } = fakeGitLab({ issue: { state: "opened", labels: ["status::in-progress", AGENT, "type::task"], updated_at: updated }, links: /** @type {any[]} */ (links) });
+        const result = await applyFix(cfg, gitlab, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT, seen: updated }, NOW);
         assert.equal(result.status, 200);
-        assert.equal(writes[0][0], "POST");
-        assert.match(writes[0][2], /^body=Releasing abandoned claim of jdoe\/copilot-cli\/5b387720@laptop42/);
-        assert.deepEqual(writes[1], ["PUT", "projects/demo%2Fboard/issues/7", `add_labels=${label}`, `remove_labels=${AGENT},status::in-progress`]);
-        assert.match(writes[2][1], new RegExp(`${native}$`));
+        assert.deepEqual(writes[0], ["PUT", "projects/demo%2Fboard/issues/7", `add_labels=${label}`, `remove_labels=${AGENT},status::in-progress`]);
+        assert.match(writes[1][1], new RegExp(`${native}$`));
+        assert.equal(writes[2][0], "POST");
+        assert.match(writes[2][2], /^body=Releasing abandoned claim of jdoe\/copilot-cli\/5b387720@laptop42/);
+        assert.equal(writes.length, 3);
     }
+});
+
+test("release-claim: puts the claim back when the agent commented meanwhile", async () => {
+    const updated = iso(30);
+    const notes = [
+        { id: 1, system: false, created_at: iso(0), body: "Releasing abandoned claim of ..." },
+        { id: 2, system: false, created_at: iso(0.01), body: "[jdoe/copilot-cli/5b387720@laptop42] Pushed the fix in !12." },
+    ];
+    const { gitlab, writes } = fakeGitLab({ issue: { state: "opened", labels: ["status::in-progress", AGENT], updated_at: updated }, notes });
+    const result = await applyFix(cfg, gitlab, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }, NOW);
+    assert.equal(result.status, 409);
+    assert.match(/** @type {any} */ (result.body).error, /still working/);
+    assert.deepEqual(writes.slice(3), [
+        ["PUT", "projects/demo%2Fboard/issues/7", `add_labels=${AGENT},status::in-progress`, "remove_labels=status::ready"],
+        ["status", "status=gid://gitlab/WorkItems::Statuses::SystemDefined::Status/2"],
+        ["DELETE", "projects/demo%2Fboard/issues/7/notes/1"],
+    ]);
+});
+
+test("release-claim: the old agent's comments before its last update do not count", async () => {
+    const updated = iso(30);
+    const notes = [{ id: 2, system: false, created_at: updated, body: "[jdoe/copilot-cli/5b387720@laptop42] Claimed: ..." }];
+    const { gitlab, writes } = fakeGitLab({ issue: { state: "opened", labels: ["status::in-progress", AGENT], updated_at: updated }, notes });
+    assert.equal((await applyFix(cfg, gitlab, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }, NOW)).status, 200);
+    assert.equal(writes.length, 3);
 });
 
 test("refuses when the finding no longer holds, and changes nothing", async () => {
     const cases = [
         [{ issue: { state: "opened", labels: [AGENT], updated_at: iso(2) } }, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }, /active again/],
         [{ issue: { state: "opened", labels: ["status::ready"], updated_at: iso(30) } }, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }, /no longer carries/],
+        [{ issue: { state: "opened", labels: [AGENT], updated_at: iso(30) } }, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT, seen: iso(31) }, /after the board check/],
         [{ issue: { state: "closed", labels: [AGENT] } }, { type: "release-claim", project: "demo/board", iid: 7, label: AGENT }, /closed/],
         [{ labels: [{ name: AGENT, created_at: iso(40), is_project_label: true }], used: [{ iid: 3 }] }, { type: "delete-label", label: AGENT, projects: ["demo/board"] }, /demo\/board#3 again/],
         [{ labels: [{ name: AGENT, created_at: iso(2), is_project_label: true }] }, { type: "delete-label", label: AGENT, projects: ["demo/board"] }, /younger than the lease/],
