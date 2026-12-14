@@ -119,7 +119,17 @@ export function gitlabClient(host, run = runGlab) {
         await run(["api", "--hostname", host, "--method", "DELETE", `projects/${encodeURIComponent(project)}/labels/${encodeURIComponent(name)}`]);
     }
 
-    return { host, graphql, get, comment, updateLabels, deleteLabel };
+    /**
+     * Delete a comment of an issue.
+     * @param {string} project
+     * @param {number} iid
+     * @param {number} noteId
+     */
+    async function deleteNote(project, iid, noteId) {
+        await run(["api", "--hostname", host, "--method", "DELETE", `projects/${encodeURIComponent(project)}/issues/${iid}/notes/${noteId}`]);
+    }
+
+    return { host, graphql, get, comment, updateLabels, deleteLabel, deleteNote };
 }
 
 /** @typedef {ReturnType<typeof gitlabClient>} GitLabClient */

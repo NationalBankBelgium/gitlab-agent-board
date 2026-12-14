@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [1.1.1] - 2026-12-14
+
+### Fixed
+
+- Releasing an expired claim from the canvas no longer races the agent that holds it: the canvas does nothing if the issue was updated after the board check, changes the labels and the native Status before it comments, then reads the comments again; if the agent commented meanwhile, it puts the claim, the status and the native Status back and deletes its comment.
+- The board configuration is refused when `decision.label` is in the agent scope, a status scope or a required scope: adding such a label would silently replace the claim, the status or that required label.
+
+### Changed
+
+- Development: TypeScript and the Node.js types are `devDependencies` with a committed `package-lock.json` (`npm ci` once, then `npm run typecheck` runs `tsc`); Dependabot keeps them and the GitHub Actions up to date. Nothing changes in what is shipped.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added
@@ -29,5 +42,6 @@ All notable changes to this project are documented in this file. The format foll
 - One monospace font for the whole page (JetBrains Mono, Cascadia Mono, Consolas, ...); colours from the visual style of the National Bank of Belgium, in `lib/theme.mjs`.
 - `npm run demo` and `npm run serve -- <board.md>` to try the page in a browser without Copilot.
 
+[1.1.1]: https://github.com/NationalBankBelgium/gitlab-agent-board/releases/tag/v1.1.1
 [1.1.0]: https://github.com/NationalBankBelgium/gitlab-agent-board/releases/tag/v1.1.0
 [1.0.0]: https://github.com/NationalBankBelgium/gitlab-agent-board/releases/tag/v1.0.0

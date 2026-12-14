@@ -73,8 +73,8 @@ The page refreshes every minute. The data is cached for a minute; after that the
 The canvas expects the conventions below. They let several agents and people share a board without doing the same work twice.
 
 - **Status labels.** Every open issue carries exactly one status label with one of four roles: *ready* (can be picked up), *waiting* (blocked by another open issue on the board), *in progress*, *blocked* (waiting on something outside the board). Each role maps to a native work item Status (To do, In progress, ...), and the two are kept in sync.
-- **Decision label.** An issue that waits on a human decision carries the decision label (for example `needs-decision`) **next to** its status, so an issue in progress keeps its status and its claim while the human decides.
-- **Agent labels.** Each agent session has a unique ID such as `jdoe/copilot-cli/5b387720@laptop42` (`<user>/<tool>/<session>@<host>`). It claims an issue by adding its scoped label `agent::<agent ID>`, and deletes that label when the session ends. A claim is a **lease** (24 hours by default) renewed by every update of the issue; an older claim is abandoned.
+- **Decision label.** An issue that waits on a human decision carries the decision label (for example `needs-decision`) **next to** its status, so an issue in progress keeps its status and its claim while the human decides. It is unscoped, or in a scope of its own: a label in the agent, status or a required scope would replace the label of that scope (GitLab keeps one label per scope).
+- **Agent labels.** Each agent session has a unique ID such as `jdoe/copilot-cli/5b387720@laptop42` (`<user>/<tool>/<session>@<host>`). It claims an issue by adding its scoped label `agent::<agent ID>`, and deletes that label when the session ends. A claim is a **lease** (24 hours by default) renewed by every update of the issue; an older claim is abandoned. GitLab keeps only the last scoped label written, so when two agents claim at once, the first claim comment decides and the other agent backs off.
 - **Required scopes.** Every open issue carries one label of each required scope, for example `status::`, `type::`, `area::`, `team::`.
 - **Relationships in two places.** Blocks / is blocked by links are GitLab linked items **and** a `## Relationships` section at the end of the description, kept in sync:
 
@@ -154,7 +154,7 @@ lease_hours = 24                      # default: 24
 | `board.group` | one of the three | Every project of a group and its subgroups, for example `"group"`. Issues are written with their project, `group/app#12`; group epics are left out. A large group takes longer to load (50 open issues per query). |
 | `board.title_pattern` | no | Regular expression every issue title matches; other titles are reported as info. |
 | `status.<role>` | yes, all four | The `label` of each role and the `native` work item Status it maps to (compared without regard to case). |
-| `decision.label` | no | The label of issues waiting on a human decision. |
+| `decision.label` | no | The label of issues waiting on a human decision (default `needs-decision`). Not in the agent scope, a status scope or a required scope. |
 | `labels.required_scopes` | no | Scopes of which every open issue carries exactly one label. The status scope is shown as the status; the others get a breakdown. |
 | `agent.label_prefix` | no | Prefix of agent labels. |
 | `agent.lease_hours` | no | Length of a claim's lease. |
@@ -185,7 +185,7 @@ Three findings can be fixed from the canvas, with a button and a confirm step. B
 
 | Finding | Fix |
 |---|---|
-| `expired-claim` | Comment on the issue that the claim is released, remove the agent label, and set the issue back to ready (waiting if an open issue blocks it) with its native Status. |
+| `expired-claim` | Remove the agent label, set the issue back to ready (waiting if an open issue blocks it) with its native Status, then comment that the claim is released. Nothing changes if the issue was updated after the board check. If the agent comments while this happens, the claim, the status and the native Status are put back and the comment is deleted. |
 | `orphan-agent-label` (older than the lease) | Delete the label. A group label is left to a group owner. |
 | `status-mismatch` | Set the native Status that the status label maps to. |
 
@@ -219,13 +219,14 @@ Open the printed `http://127.0.0.1:<port>/<key>/` address. It is the same page a
 The code is plain JavaScript modules (`.mjs`) with [JSDoc](https://jsdoc.app/) types, checked by TypeScript in strict mode; there is no build step, so what you read is what runs.
 
 ```bash
-npm test             # unit, extension, package and static tests (node --test), no network
-npm run typecheck    # TypeScript 7 type check (installs typescript and @types/node the first time, without saving them)
+npm ci               # once: the development tools of package-lock.json (TypeScript, Node.js types)
+npm test             # unit, extension, package and static tests (node --test), no network, no install needed
+npm run typecheck    # TypeScript 7 type check (tsc -p tsconfig.json)
 npm run check        # both
 npm run package      # build the plugin and its marketplace into dist/
 ```
 
-Node.js 22 or later. The tests replace the extension SDK with a small stand-in (`test/fixtures/`) and never call GitLab. The static tests check what the extension may import, start and reach. The CI also installs the built plugin with the Copilot CLI, in an isolated `COPILOT_HOME`, on Linux and Windows.
+Node.js 22 or later. The extension has no runtime dependencies; `devDependencies` holds the type-check tools only, which are never shipped. The tests replace the extension SDK with a small stand-in (`test/fixtures/`) and never call GitLab. The static tests check what the extension may import, start and reach. The CI also installs the built plugin with the Copilot CLI, in an isolated `COPILOT_HOME`, on Linux and Windows.
 
 Layout: `extension.mjs` (the entry point Copilot loads), `extension.json` (canvas declaration), `lib/` (configuration, GitLab access, data model, page, server, theme), `dev/` (the local preview server and the plugin build), `test/`, `types/` (types of the extension SDK).
 
