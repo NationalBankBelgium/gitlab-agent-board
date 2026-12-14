@@ -66,6 +66,18 @@ test("reads the board configuration with its defaults", () => {
     assert.equal(custom.leaseHours, 8);
 });
 
+test("rejects a decision label that would replace the status, the claim or a required label", () => {
+    const labels = '[labels]\nrequired_scopes = ["status", "area"]\n';
+    for (const [label, replaced] of [["status::needs-decision", "the status label"], ["agent::decide", "the agent label"], ["area::decision", "the area:: label"]]) {
+        assert.throws(() => parseConfig(BOARD(`${labels}[decision]\nlabel = "${label}"`), "board.md"), (error) => {
+            assert.ok(error instanceof ConfigError);
+            assert.match(error.message, new RegExp(`'${label}' is in the .*${replaced}`));
+            return true;
+        });
+    }
+    assert.equal(parseConfig(BOARD(`${labels}[decision]\nlabel = "decision::needed"`), "board.md").decisionLabel, "decision::needed", "a scope of its own is fine");
+});
+
 test("reports every missing required field", () => {
     assert.throws(() => parseConfig("```toml\n[board]\n```\n", "b.md"), (error) => {
         assert.ok(error instanceof ConfigError);
